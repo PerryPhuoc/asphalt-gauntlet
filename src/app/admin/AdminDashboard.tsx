@@ -327,8 +327,8 @@ export default function AdminDashboard({ cars, maps }: Props) {
 
     const confirmed = window.confirm(
       nextStatus
-        ? `Restore "${map.name}"? Its active Tracks will become available to players again.`
-        : `Deactivate "${map.name}"? Its Tracks will become unavailable to players, but their individual statuses will not change.`,
+        ? `Restore "${map.name}"? Its Tracks and Records will remain inactive; reactivate Tracks, then their Records, separately.`
+        : `Deactivate "${map.name}"? Its Tracks and active Records will also be deactivated. Restoring the Map will not reactivate them.`,
     );
 
     if (!confirmed) return;

@@ -8,10 +8,12 @@ import {
   destroyAdminSession,
 } from "@/lib/admin-auth";
 import {
+  createTrack,
   deactivateMap,
   deactivateTrack,
   reactivateMap,
   reactivateTrack,
+  updateTrack,
 } from "@/lib/admin/map-track-service";
 import { deactivateCar, reactivateCar } from "@/lib/admin/car-service";
 import {
@@ -387,18 +389,6 @@ export async function saveTrack(
   }
 
   try {
-    const parentMap = await prisma.map.findUnique({
-      where: { id: input.mapId },
-      select: { id: true },
-    });
-
-    if (!parentMap) {
-      return {
-        success: false,
-        message: "The selected Map does not exist.",
-      };
-    }
-
     const data = {
       mapId: input.mapId,
       name: input.name.trim(),
@@ -406,12 +396,9 @@ export async function saveTrack(
     };
 
     if (input.id) {
-      await prisma.track.update({
-        where: { id: input.id },
-        data,
-      });
+      await updateTrack(input.id, data);
     } else {
-      await prisma.track.create({ data });
+      await createTrack(data);
     }
 
     revalidatePath("/admin");
@@ -424,6 +411,13 @@ export async function saveTrack(
         : "Track created successfully.",
     };
   } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message === "The selected Map does not exist."
+    ) {
+      return { success: false, message: error.message };
+    }
+
     console.error("Failed to save Track:", error);
 
     return {

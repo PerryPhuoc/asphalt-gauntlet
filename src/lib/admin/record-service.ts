@@ -392,6 +392,23 @@ export async function hardDeleteRecord(recordId: string): Promise<void> {
           trackId: true,
           bestTimeMs: true,
           isActive: true,
+          tiePackageMember: {
+            select: {
+              tiePackage: {
+                select: {
+                  trackId: true,
+                  bestTimeMs: true,
+                },
+              },
+            },
+          },
+          defaultForPackages: {
+            select: {
+              id: true,
+              trackId: true,
+              bestTimeMs: true,
+            },
+          },
         },
       });
 
@@ -400,25 +417,45 @@ export async function hardDeleteRecord(recordId: string): Promise<void> {
         throw new Error("Deactivate the Record before permanently deleting it.");
       }
 
-      const tieMembership = await tx.tiePackageMember.findFirst({
-        where: { recordId },
-        select: { tiePackageId: true },
-      });
+      const affectedIdentities: RecordIdentity[] = [
+        {
+          trackId: existing.trackId,
+          bestTimeMs: existing.bestTimeMs,
+        },
+        ...existing.defaultForPackages.map(({ trackId, bestTimeMs }) => ({
+          trackId,
+          bestTimeMs,
+        })),
+      ];
 
-      if (tieMembership) {
-        await tx.tiePackageMember.deleteMany({
-          where: { recordId },
+      if (existing.tiePackageMember) {
+        affectedIdentities.push({
+          trackId: existing.tiePackageMember.tiePackage.trackId,
+          bestTimeMs: existing.tiePackageMember.tiePackage.bestTimeMs,
         });
       }
+
+      if (existing.defaultForPackages.length > 0) {
+        await tx.tiePackage.updateMany({
+          where: {
+            id: { in: existing.defaultForPackages.map(({ id }) => id) },
+          },
+          data: {
+            defaultRecordId: null,
+            needsDefault: true,
+          },
+        });
+      }
+
+      await tx.tiePackageMember.deleteMany({
+        where: { recordId },
+      });
 
       await tx.record.delete({
         where: { id: recordId },
       });
 
-      await reconcileTiePackage(tx, {
-        trackId: existing.trackId,
-        bestTimeMs: existing.bestTimeMs,
-      });
+      await reconcileIdentities(tx, affectedIdentities);
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );
