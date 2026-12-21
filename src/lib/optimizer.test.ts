@@ -3,6 +3,7 @@ import test from "node:test";
 
 import type { OptimizerCandidate, TrackTarget } from "./domain";
 import { optimizeLineups, type OptimizerInput } from "./optimizer";
+import { resolveTiePackageSelections } from "./tie-package-selection";
 
 const FIVE_TRACKS: TrackTarget[] = [
   { trackId: "track-a", targetTimeMs: 1_000 },
@@ -421,6 +422,13 @@ test("treats a Tie Package as one logical assignment", () => {
   assert.equal(packageAssignment.tiePackage.id, "package-a");
   assert.equal(packageAssignment.members.length, 2);
   assert.equal(lineup.distinctCarCount, 3);
+  assert.equal(
+    lineup.assignments.reduce(
+      (total, assignment) => total + getAssignmentBestTime(assignment),
+      0,
+    ),
+    900 + 910 + 920,
+  );
 });
 
 test("uses global feasibility matching across packages and normal Records", () => {
@@ -540,6 +548,66 @@ test("keeps ranking and logical lineups stable when package database defaults ch
     }));
 
   assert.deepEqual(project(first), project(second));
+});
+
+test("visitor member switching changes only local resolution, not optimizer ranking", () => {
+  const packageCandidates = tiedCandidates(
+    "track-a",
+    "package-a",
+    900,
+    [
+      { recordId: "tie-a-1", carId: "car-1" },
+      { recordId: "tie-a-2", carId: "car-2" },
+    ],
+    "tie-a-1",
+  );
+  const candidates = [
+    ...packageCandidates,
+    candidate("track-b", "normal-b", "car-3", 910),
+    candidate("track-c", "normal-c", "car-4", 920),
+  ];
+  const packageSummary = packageCandidates[0].tiePackage;
+  assert.ok(packageSummary);
+  const packageInput = {
+    packageId: packageSummary.id,
+    defaultRecordId: packageSummary.defaultRecordId,
+    members: packageSummary.members.map((member) => {
+      const source = packageCandidates.find(
+        (item) => item.recordId === member.recordId,
+      );
+      assert.ok(source);
+      return {
+        recordId: member.recordId,
+        carId: member.carId,
+        isRecordActive: source.isRecordActive,
+        isConfigurationActive: source.isConfigurationActive,
+        isCarActive: source.isCarActive,
+        isAvailable: source.isAvailable,
+      };
+    }),
+  };
+  const resolveVisitorChoice = (recordId: string) =>
+    resolveTiePackageSelections({
+      normalCarIds: ["car-3", "car-4"],
+      packages: [packageInput],
+      visitorSelections: { "package-a": recordId },
+    });
+  const projectRanking = (result: ReturnType<typeof optimizeLineups>) =>
+    result.lineups.map(({ identity, rank, distinctCarCount }) => ({
+      identity,
+      rank,
+      distinctCarCount,
+    }));
+  const firstChoice = resolveVisitorChoice("tie-a-1");
+  const firstRanking = projectRanking(optimizeLineups(input(candidates)));
+  const secondChoice = resolveVisitorChoice("tie-a-2");
+  const secondRanking = projectRanking(optimizeLineups(input(candidates)));
+
+  assert.notDeepEqual(
+    firstChoice.resolvedSelections,
+    secondChoice.resolvedSelections,
+  );
+  assert.deepEqual(secondRanking, firstRanking);
 });
 
 test("does not add package member Records as normal optimizer assignments", () => {

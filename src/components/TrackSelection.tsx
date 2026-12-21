@@ -23,6 +23,7 @@ import {
   getAvailabilitySnapshot,
   getServerAvailabilitySnapshot,
   normalizeAvailabilitySettings,
+  readAvailabilitySettings,
   subscribeAvailabilitySettings,
   writeAvailabilitySettings,
   type AvailabilityCandidate,
@@ -41,7 +42,11 @@ import {
   parseVisitorTarget,
   type TimeSegments,
 } from "@/lib/time";
-import { resolveTiePackageSelections } from "@/lib/tie-package-selection";
+import {
+  getTiePackageSelectionKey,
+  resolveTiePackageSelections,
+  type ResolveTiePackageSelectionsInput,
+} from "@/lib/tie-package-selection";
 import styles from "@/app/page.module.css";
 import availabilityStyles from "./Availability.module.css";
 
@@ -60,6 +65,7 @@ type TrackSlot = {
 type SelectedMemberState = Record<string, string>;
 
 const SLOT_COUNT = 5;
+const EMPTY_OPTIMIZER_LINEUPS: OptimizerLineup[] = [];
 const EVO_SLOT_ORDER: EvoPartCategory[] = [
   "ENGINE",
   "DRIVETRAIN",
@@ -103,8 +109,52 @@ function getTrackTitle(track: TrackSummary | undefined): string {
   return track ? track.name : "SELECT TRACK";
 }
 
-function getTieKey(lineupIdentity: string, packageId: string): string {
-  return JSON.stringify([lineupIdentity, packageId]);
+function getTiePackageResolutionInput(
+  lineup: OptimizerLineup,
+  selectedMembers: SelectedMemberState,
+  availableRecordIds?: ReadonlySet<string>,
+): ResolveTiePackageSelectionsInput {
+  const packageAssignments = lineup.assignments.filter(
+    (assignment) => assignment.kind === "tie-package",
+  );
+  return {
+    normalCarIds: lineup.assignments.flatMap((assignment) =>
+      assignment.kind === "record" ? [assignment.candidate.carId] : [],
+    ),
+    packages: packageAssignments.map((assignment) => ({
+      packageId: assignment.tiePackage.id,
+      defaultRecordId: assignment.tiePackage.needsDefault
+        ? null
+        : assignment.tiePackage.defaultRecordId,
+      members: assignment.members.map((member) => ({
+        recordId: member.recordId,
+        carId: member.carId,
+        isRecordActive: member.isRecordActive,
+        isConfigurationActive: member.isConfigurationActive,
+        isCarActive: member.isCarActive,
+        isAvailable: availableRecordIds
+          ? availableRecordIds.has(member.recordId)
+          : member.isAvailable,
+      })),
+    })),
+    visitorSelections: Object.fromEntries(
+      packageAssignments.flatMap((assignment) => {
+        const key = getTiePackageSelectionKey(
+          lineup.identity,
+          assignment.tiePackage.id,
+        );
+        const recordId = selectedMembers[key];
+        return recordId ? [[assignment.tiePackage.id, recordId]] : [];
+      }),
+    ),
+    defaultSuppressedPackageIds: packageAssignments.flatMap((assignment) => {
+      const key = getTiePackageSelectionKey(
+        lineup.identity,
+        assignment.tiePackage.id,
+      );
+      return selectedMembers[key] === "" ? [assignment.tiePackage.id] : [];
+    }),
+  };
 }
 
 function getConfigurationStatus(candidate: PublicOptimizerCandidate): string {
@@ -391,52 +441,46 @@ function ResultRow({
   onSelectTieMember: (key: string, recordId: string) => void;
   onDisableCar: (carId: string) => void;
 }) {
-  const normalCarIds = lineup.assignments.flatMap((assignment) =>
-    assignment.kind === "record" ? [assignment.candidate.carId] : [],
-  );
   const packageAssignments = lineup.assignments.filter(
     (assignment) => assignment.kind === "tie-package",
   );
-  const packages = packageAssignments.map((assignment) => ({
-    packageId: assignment.tiePackage.id,
-    defaultRecordId: assignment.tiePackage.defaultRecordId,
-    members: assignment.members.map((member) => ({
-      recordId: member.recordId,
-      carId: member.carId,
-      isRecordActive: member.isRecordActive,
-      isConfigurationActive: member.isConfigurationActive,
-      isCarActive: member.isCarActive,
-      isAvailable: member.isAvailable,
-    })),
-  }));
-  const storedSelections = Object.fromEntries(
-    packageAssignments.flatMap((assignment) => {
-      const selectedRecordId = selectedMembers[
-        getTieKey(lineup.identity, assignment.tiePackage.id)
-      ];
-      return selectedRecordId
-        ? [[assignment.tiePackage.id, selectedRecordId]]
-        : [];
-    }),
-  );
-  const resolutionInput = { normalCarIds, packages, selections: storedSelections };
+  const resolutionInput = getTiePackageResolutionInput(lineup, selectedMembers);
   const resolution = resolveTiePackageSelections(resolutionInput);
 
   function getValidOptions(
     assignment: Extract<OptimizerAssignment, { kind: "tie-package" }>,
   ) {
+    const occupiedCarIds = new Set(resolutionInput.normalCarIds);
+    for (const otherAssignment of packageAssignments) {
+      if (otherAssignment.tiePackage.id === assignment.tiePackage.id) continue;
+
+      const selectedRecordId =
+        resolution.visitorSelections[otherAssignment.tiePackage.id] ??
+        resolution.resolvedSelections[otherAssignment.tiePackage.id];
+      const selectedMember = otherAssignment.members.find(
+        (member) => member.recordId === selectedRecordId,
+      );
+      if (selectedMember) occupiedCarIds.add(selectedMember.carId);
+    }
+
+    const currentVisitorRecordId =
+      resolution.visitorSelections[assignment.tiePackage.id];
     return assignment.members.filter((member) => {
+      if (
+        occupiedCarIds.has(member.carId) &&
+        member.recordId !== currentVisitorRecordId
+      ) {
+        return false;
+      }
+
       const attempted = resolveTiePackageSelections({
         ...resolutionInput,
-        selections: {
-          ...storedSelections,
+        visitorSelections: {
+          ...resolutionInput.visitorSelections,
           [assignment.tiePackage.id]: member.recordId,
         },
       });
-      return (
-        attempted.selections[assignment.tiePackage.id] === member.recordId &&
-        attempted.hasFeasibleCompletion
-      );
+      return attempted.visitorSelections[assignment.tiePackage.id] === member.recordId;
     });
   }
 
@@ -444,6 +488,11 @@ function ResultRow({
     <section className={styles.resultRow}>
       <div className={styles.rankLabel}><span>RANK</span><strong>#{lineup.rank}</strong></div>
       <div className={styles.lineupCards}>
+        {!resolution.hasFeasibleCompletion && (
+          <div className={styles.resultsPlaceholder} role="status">
+            TIE PACKAGE SELECTIONS NEED RESOLUTION.
+          </div>
+        )}
         {lineup.assignments.map((assignment) => {
           if (assignment.kind === "record") {
             const candidate = candidateById.get(assignment.candidate.recordId);
@@ -456,9 +505,13 @@ function ResultRow({
           }
 
           const packageId = assignment.tiePackage.id;
-          const tieKey = getTieKey(lineup.identity, packageId);
-          const currentId = resolution.selections[packageId] ?? "";
-          const candidate = currentId ? candidateById.get(currentId) : undefined;
+          const tieKey = getTiePackageSelectionKey(lineup.identity, packageId);
+          const currentId = resolution.hasFeasibleCompletion
+            ? resolution.resolvedSelections[packageId] ?? ""
+            : resolution.visitorSelections[packageId] ?? "";
+          const candidate = resolution.hasFeasibleCompletion && currentId
+            ? candidateById.get(currentId)
+            : undefined;
           const options = getValidOptions(assignment);
           const isDefault = Boolean(
             candidate && assignment.tiePackage.defaultRecordId === candidate.recordId,
@@ -577,7 +630,56 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
     });
   }, [activeTargetCount, allTracksSelected, availableCandidates, slots, targetTimes]);
 
-  const lineups = optimizerOutput?.lineups ?? [];
+  const lineups = optimizerOutput?.lineups ?? EMPTY_OPTIMIZER_LINEUPS;
+
+  useEffect(
+    () =>
+      subscribeAvailabilitySettings(() => {
+        const latestAvailability = readAvailabilitySettings();
+        const availableRecordIds = new Set(
+          applyAvailability(
+            candidates as (PublicOptimizerCandidate & AvailabilityCandidate)[],
+            latestAvailability,
+          )
+            .filter((candidate) => candidate.isAvailable)
+            .map((candidate) => candidate.recordId),
+        );
+
+        setSelectedMembers((current) => {
+          const next = { ...current };
+          for (const lineup of lineups) {
+            const resolution = resolveTiePackageSelections(
+              getTiePackageResolutionInput(
+                lineup,
+                current,
+                availableRecordIds,
+              ),
+            );
+            for (const assignment of lineup.assignments) {
+              if (assignment.kind !== "tie-package") continue;
+              const packageId = assignment.tiePackage.id;
+              const key = getTiePackageSelectionKey(lineup.identity, packageId);
+              const recordId = current[key];
+              if (
+                recordId &&
+                resolution.visitorSelections[packageId] !== recordId
+              ) {
+                next[key] = "";
+              }
+            }
+          }
+
+          if (
+            Object.keys(current).length === Object.keys(next).length &&
+            Object.keys(current).every((key) => current[key] === next[key])
+          ) {
+            return current;
+          }
+          return next;
+        });
+      }),
+    [candidates, lineups],
+  );
 
   useEffect(() => {
     const element = firstResultRef.current;

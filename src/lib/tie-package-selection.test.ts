@@ -7,6 +7,7 @@ import type {
 } from "./domain";
 import {
   getCanonicalLineupIdentity,
+  getTiePackageSelectionKey,
   resolveTiePackageSelections,
 } from "./tie-package-selection";
 
@@ -43,12 +44,50 @@ test("does not replace an unavailable default with an available alternative", ()
         member("record-alternative", "car-2"),
       ], "record-default"),
     ],
-    selections: {},
+    visitorSelections: {},
   });
 
-  assert.deepEqual(result.selections, {});
+  assert.deepEqual(result.visitorSelections, {});
+  assert.deepEqual(result.resolvedSelections, {});
   assert.deepEqual(result.unresolvedPackageIds, ["package-a"]);
   assert.equal(result.hasFeasibleCompletion, true);
+});
+
+test("does not replace an unavailable visitor choice with the database default", () => {
+  const result = resolveTiePackageSelections({
+    normalCarIds: [],
+    packages: [
+      tiePackage("package-a", [
+        member("record-default", "car-1"),
+        member("record-choice", "car-2", { isAvailable: false }),
+      ], "record-default"),
+    ],
+    visitorSelections: { "package-a": "record-choice" },
+  });
+
+  assert.deepEqual(result.visitorSelections, {});
+  assert.deepEqual(result.resolvedSelections, {});
+  assert.deepEqual(result.unresolvedPackageIds, ["package-a"]);
+  assert.deepEqual(result.discardedPackageIds, ["package-a"]);
+  assert.equal(result.hasFeasibleCompletion, true);
+});
+
+test("suppresses the database default after an invalid visitor choice is discarded", () => {
+  const result = resolveTiePackageSelections({
+    normalCarIds: [],
+    packages: [
+      tiePackage("package-a", [
+        member("record-default", "car-1"),
+        member("record-alternative", "car-2"),
+      ], "record-default"),
+    ],
+    visitorSelections: {},
+    defaultSuppressedPackageIds: ["package-a"],
+  });
+
+  assert.deepEqual(result.visitorSelections, {});
+  assert.deepEqual(result.resolvedSelections, {});
+  assert.deepEqual(result.unresolvedPackageIds, ["package-a"]);
 });
 
 test("leaves all packages with colliding database defaults unresolved", () => {
@@ -64,10 +103,11 @@ test("leaves all packages with colliding database defaults unresolved", () => {
         member("b-alternative", "car-3"),
       ], "b-default"),
     ],
-    selections: {},
+    visitorSelections: {},
   });
 
-  assert.deepEqual(result.selections, {});
+  assert.deepEqual(result.visitorSelections, {});
+  assert.deepEqual(result.resolvedSelections, {});
   assert.deepEqual(result.unresolvedPackageIds, ["package-a", "package-b"]);
   assert.equal(result.hasFeasibleCompletion, true);
 });
@@ -87,28 +127,34 @@ test("requires explicit choices to resolve overlapping package defaults", () => 
   const initial = resolveTiePackageSelections({
     normalCarIds: [],
     packages,
-    selections: {},
+    visitorSelections: {},
   });
-  assert.deepEqual(initial.selections, {});
+  assert.deepEqual(initial.visitorSelections, {});
+  assert.deepEqual(initial.resolvedSelections, {});
 
   const firstChoice = resolveTiePackageSelections({
     normalCarIds: [],
     packages,
-    selections: { "package-a": "a-car-1" },
+    visitorSelections: { "package-a": "a-car-1" },
   });
-  assert.deepEqual(firstChoice.selections, { "package-a": "a-car-1" });
+  assert.deepEqual(firstChoice.visitorSelections, { "package-a": "a-car-1" });
+  assert.deepEqual(firstChoice.resolvedSelections, { "package-a": "a-car-1" });
   assert.deepEqual(firstChoice.unresolvedPackageIds, ["package-b"]);
   assert.equal(firstChoice.hasFeasibleCompletion, true);
 
   const resolved = resolveTiePackageSelections({
     normalCarIds: [],
     packages,
-    selections: {
+    visitorSelections: {
       "package-a": "a-car-1",
       "package-b": "b-car-3",
     },
   });
-  assert.deepEqual(resolved.selections, {
+  assert.deepEqual(resolved.visitorSelections, {
+    "package-a": "a-car-1",
+    "package-b": "b-car-3",
+  });
+  assert.deepEqual(resolved.resolvedSelections, {
     "package-a": "a-car-1",
     "package-b": "b-car-3",
   });
@@ -125,10 +171,11 @@ test("rejects an explicit member that conflicts with a normal Record", () => {
         member("a-car-1", "car-1"),
       ]),
     ],
-    selections: { "package-a": "a-car-2" },
+    visitorSelections: { "package-a": "a-car-2" },
   });
 
-  assert.deepEqual(result.selections, {});
+  assert.deepEqual(result.visitorSelections, {});
+  assert.deepEqual(result.resolvedSelections, {});
   assert.deepEqual(result.unresolvedPackageIds, ["package-a"]);
   assert.deepEqual(result.discardedPackageIds, ["package-a"]);
   assert.equal(result.hasFeasibleCompletion, true);
@@ -147,12 +194,129 @@ test("resolves non-conflicting defaults only when remaining packages stay feasib
         member("b-car-3", "car-3"),
       ]),
     ],
-    selections: {},
+    visitorSelections: {},
   });
 
-  assert.deepEqual(result.selections, { "package-a": "a-default" });
+  assert.deepEqual(result.visitorSelections, {});
+  assert.deepEqual(result.resolvedSelections, { "package-a": "a-default" });
   assert.deepEqual(result.unresolvedPackageIds, ["package-b"]);
   assert.equal(result.hasFeasibleCompletion, true);
+});
+
+test("re-evaluates changed database defaults when the visitor made no choice", () => {
+  const packages = (defaultRecordId: string): TiePackageSelectionInput[] => [
+    tiePackage("package-a", [
+      member("record-one", "car-1"),
+      member("record-two", "car-2"),
+    ], defaultRecordId),
+  ];
+
+  const first = resolveTiePackageSelections({
+    normalCarIds: [],
+    packages: packages("record-one"),
+    visitorSelections: {},
+  });
+  const changed = resolveTiePackageSelections({
+    normalCarIds: [],
+    packages: packages("record-two"),
+    visitorSelections: {},
+  });
+
+  assert.deepEqual(first.visitorSelections, {});
+  assert.deepEqual(first.resolvedSelections, { "package-a": "record-one" });
+  assert.deepEqual(changed.visitorSelections, {});
+  assert.deepEqual(changed.resolvedSelections, { "package-a": "record-two" });
+});
+
+test("explicit visitor choices remain independent of database default changes", () => {
+  const packages = (defaultRecordId: string): TiePackageSelectionInput[] => [
+    tiePackage("package-a", [
+      member("record-one", "car-1"),
+      member("record-two", "car-2"),
+    ], defaultRecordId),
+  ];
+  const visitorSelections = { "package-a": "record-one" };
+
+  const first = resolveTiePackageSelections({
+    normalCarIds: [],
+    packages: packages("record-two"),
+    visitorSelections,
+  });
+  const changed = resolveTiePackageSelections({
+    normalCarIds: [],
+    packages: packages("record-one"),
+    visitorSelections,
+  });
+
+  assert.deepEqual(first.visitorSelections, visitorSelections);
+  assert.deepEqual(first.resolvedSelections, visitorSelections);
+  assert.deepEqual(changed.visitorSelections, visitorSelections);
+  assert.deepEqual(changed.resolvedSelections, visitorSelections);
+});
+
+test("keeps an explicit choice but marks every package unresolved when it blocks completion", () => {
+  const packages = [
+    tiePackage("package-a", [
+      member("a-car-1", "car-1"),
+      member("a-car-2", "car-2"),
+    ]),
+    tiePackage("package-b", [
+      member("b-car-1", "car-1"),
+      member("b-car-3", "car-3"),
+    ]),
+    tiePackage("package-c", [member("c-car-3", "car-3")]),
+  ];
+  const visitorSelections = { "package-b": "b-car-3" };
+
+  const result = resolveTiePackageSelections({
+    normalCarIds: [],
+    packages,
+    visitorSelections,
+  });
+
+  assert.deepEqual(result.visitorSelections, visitorSelections);
+  assert.deepEqual(result.resolvedSelections, {});
+  assert.deepEqual(result.unresolvedPackageIds, [
+    "package-a",
+    "package-b",
+    "package-c",
+  ]);
+  assert.deepEqual(result.discardedPackageIds, []);
+  assert.equal(result.hasFeasibleCompletion, false);
+});
+
+test("does not arbitrarily discard valid visitor choices when completion is impossible", () => {
+  const packages = [
+    tiePackage("package-a", [
+      member("a-car-1", "car-1"),
+      member("a-car-2", "car-2"),
+    ]),
+    tiePackage("package-b", [
+      member("b-car-1", "car-1"),
+      member("b-car-3", "car-3"),
+    ]),
+    tiePackage("package-c", [member("c-car-3", "car-3")]),
+  ];
+  const visitorSelections = {
+    "package-a": "a-car-2",
+    "package-b": "b-car-3",
+  };
+
+  const result = resolveTiePackageSelections({
+    normalCarIds: [],
+    packages,
+    visitorSelections,
+  });
+
+  assert.deepEqual(result.visitorSelections, visitorSelections);
+  assert.deepEqual(result.resolvedSelections, {});
+  assert.deepEqual(result.unresolvedPackageIds, [
+    "package-a",
+    "package-b",
+    "package-c",
+  ]);
+  assert.deepEqual(result.discardedPackageIds, []);
+  assert.equal(result.hasFeasibleCompletion, false);
 });
 
 test("revalidates stored member selections against membership and availability", () => {
@@ -164,30 +328,35 @@ test("revalidates stored member selections against membership and availability",
         member("new-member", "car-2"),
       ], "current-member"),
     ],
-    selections: { "package-a": "removed-member" },
+    visitorSelections: { "package-a": "removed-member" },
   });
 
-  assert.deepEqual(result.selections, {});
+  assert.deepEqual(result.visitorSelections, {});
+  assert.deepEqual(result.resolvedSelections, {});
   assert.deepEqual(result.unresolvedPackageIds, ["package-a"]);
   assert.deepEqual(result.discardedPackageIds, ["package-a"]);
 });
 
-test("discards conflicting explicit selections rather than rendering duplicate Cars", () => {
+test("preserves conflicting explicit selections but does not resolve duplicate Cars", () => {
   const result = resolveTiePackageSelections({
     normalCarIds: [],
     packages: [
       tiePackage("package-a", [member("a-choice", "car-1")]),
       tiePackage("package-b", [member("b-choice", "car-1")]),
     ],
-    selections: {
+    visitorSelections: {
       "package-a": "a-choice",
       "package-b": "b-choice",
     },
   });
 
-  assert.deepEqual(result.selections, {});
+  assert.deepEqual(result.visitorSelections, {
+    "package-a": "a-choice",
+    "package-b": "b-choice",
+  });
+  assert.deepEqual(result.resolvedSelections, {});
   assert.deepEqual(result.unresolvedPackageIds, ["package-a", "package-b"]);
-  assert.deepEqual(result.discardedPackageIds.sort(), ["package-a", "package-b"]);
+  assert.deepEqual(result.discardedPackageIds, []);
   assert.equal(result.hasFeasibleCompletion, false);
 });
 
@@ -219,5 +388,29 @@ test("rejects repeated logical assignments in a lineup identity", () => {
       { kind: "tie-package", packageId: "package-a" },
     ]),
     /must be unique/,
+  );
+});
+
+test("keeps visitor selection keys independent per canonical lineup", () => {
+  const firstLineup = getCanonicalLineupIdentity([
+    { kind: "record", recordId: "record-a" },
+    { kind: "tie-package", packageId: "package-a" },
+  ]);
+  const reorderedLineup = getCanonicalLineupIdentity([
+    { kind: "tie-package", packageId: "package-a" },
+    { kind: "record", recordId: "record-a" },
+  ]);
+  const otherLineup = getCanonicalLineupIdentity([
+    { kind: "record", recordId: "record-b" },
+    { kind: "tie-package", packageId: "package-a" },
+  ]);
+
+  assert.equal(
+    getTiePackageSelectionKey(firstLineup, "package-a"),
+    getTiePackageSelectionKey(reorderedLineup, "package-a"),
+  );
+  assert.notEqual(
+    getTiePackageSelectionKey(firstLineup, "package-a"),
+    getTiePackageSelectionKey(otherLineup, "package-a"),
   );
 });

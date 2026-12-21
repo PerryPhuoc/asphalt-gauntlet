@@ -7,11 +7,13 @@ import type {
 export interface ResolveTiePackageSelectionsInput {
   normalCarIds: string[];
   packages: TiePackageSelectionInput[];
-  selections: Record<string, string>;
+  visitorSelections: Record<string, string>;
+  defaultSuppressedPackageIds?: string[];
 }
 
 export interface ResolveTiePackageSelectionsOutput {
-  selections: Record<string, string>;
+  visitorSelections: Record<string, string>;
+  resolvedSelections: Record<string, string>;
   unresolvedPackageIds: string[];
   discardedPackageIds: string[];
   hasFeasibleCompletion: boolean;
@@ -83,7 +85,7 @@ export function resolveTiePackageSelections(
   const validSelections = new Map<string, TiePackageSelectionMember>();
   const discarded = new Set<string>();
 
-  for (const [packageId, recordId] of Object.entries(input.selections)) {
+  for (const [packageId, recordId] of Object.entries(input.visitorSelections)) {
     const tiePackage = packageById.get(packageId);
     const member = tiePackage && getMember(tiePackage, recordId);
 
@@ -102,28 +104,56 @@ export function resolveTiePackageSelections(
     selectedByCarId.set(member.carId, packageIds);
   }
 
-  for (const packageIds of selectedByCarId.values()) {
-    if (packageIds.length < 2) continue;
-    for (const packageId of packageIds) {
-      validSelections.delete(packageId);
-      discarded.add(packageId);
-    }
-  }
-
-  const fixedCarIds = new Set(normalCarIds);
-  for (const member of validSelections.values()) fixedCarIds.add(member.carId);
+  const duplicateSelectedCar = [...selectedByCarId.values()].some(
+    (packageIds) => packageIds.length > 1,
+  );
 
   const unresolvedPackages = input.packages.filter(
     (tiePackage) => !validSelections.has(tiePackage.packageId),
   );
+  const defaultSuppressedPackageIds = new Set([
+    ...(input.defaultSuppressedPackageIds ?? []),
+    ...discarded,
+  ]);
+  const fixedVisitorCarIds = new Set(normalCarIds);
+  let duplicateFixedCar = fixedVisitorCarIds.size !== input.normalCarIds.length;
+  for (const member of validSelections.values()) {
+    if (fixedVisitorCarIds.has(member.carId)) {
+      duplicateFixedCar = true;
+    }
+    fixedVisitorCarIds.add(member.carId);
+  }
+
+  const visitorSelections = Object.fromEntries(
+    [...validSelections].map(([packageId, member]) => [packageId, member.recordId]),
+  );
+  if (
+    duplicateFixedCar ||
+    duplicateSelectedCar ||
+    !hasDistinctCompletion(unresolvedPackages, fixedVisitorCarIds)
+  ) {
+    return {
+      visitorSelections,
+      resolvedSelections: {},
+      unresolvedPackageIds: input.packages.map(({ packageId }) => packageId),
+      discardedPackageIds: [...discarded],
+      hasFeasibleCompletion: false,
+    };
+  }
+
   const defaultGroups = new Map<string, string[]>();
   const proposedDefaults = new Map<string, TiePackageSelectionMember>();
 
   for (const tiePackage of unresolvedPackages) {
+    if (defaultSuppressedPackageIds.has(tiePackage.packageId)) continue;
     if (!tiePackage.defaultRecordId) continue;
 
     const member = getMember(tiePackage, tiePackage.defaultRecordId);
-    if (!member || !isUsableMember(member) || fixedCarIds.has(member.carId)) {
+    if (
+      !member ||
+      !isUsableMember(member) ||
+      fixedVisitorCarIds.has(member.carId)
+    ) {
       continue;
     }
 
@@ -142,6 +172,11 @@ export function resolveTiePackageSelections(
 
   const remainingForDefaults: TiePackageSelectionInput[] = [];
   for (const tiePackage of unresolvedPackages) {
+    if (defaultSuppressedPackageIds.has(tiePackage.packageId)) {
+      remainingForDefaults.push(tiePackage);
+      continue;
+    }
+
     if (conflictingDefaultPackageIds.has(tiePackage.packageId)) {
       remainingForDefaults.push(tiePackage);
       continue;
@@ -153,10 +188,9 @@ export function resolveTiePackageSelections(
     if (
       defaultMember &&
       isUsableMember(defaultMember) &&
-      !fixedCarIds.has(defaultMember.carId)
+      !fixedVisitorCarIds.has(defaultMember.carId)
     ) {
       proposedDefaults.set(tiePackage.packageId, defaultMember);
-      fixedCarIds.add(defaultMember.carId);
     } else {
       remainingForDefaults.push(tiePackage);
     }
@@ -200,7 +234,8 @@ export function resolveTiePackageSelections(
   );
 
   return {
-    selections: Object.fromEntries(
+    visitorSelections,
+    resolvedSelections: Object.fromEntries(
       [...resolved].map(([packageId, member]) => [packageId, member.recordId]),
     ),
     unresolvedPackageIds: finalUnresolved.map(({ packageId }) => packageId),
@@ -230,4 +265,13 @@ export function getCanonicalLineupIdentity(
   }
 
   return JSON.stringify(identities.sort());
+}
+
+export function getTiePackageSelectionKey(
+  lineupIdentity: string,
+  packageId: string,
+): string {
+  if (!lineupIdentity.trim()) throw new Error("Lineup identity is required.");
+  if (!packageId.trim()) throw new Error("Tie Package identity is required.");
+  return JSON.stringify([lineupIdentity, packageId]);
 }
