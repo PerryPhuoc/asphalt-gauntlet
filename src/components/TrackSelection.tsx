@@ -307,9 +307,9 @@ function TrackPicker({
           {filteredGroups.map(({ map, tracks: mapTracks }) => (
             <div className={styles.mapGroup} key={map.id}>
               <div className={styles.mapGroupIdentity}>
-                {map.logoUrl || map.imageUrl ? (
+                {map.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={map.logoUrl ?? map.imageUrl ?? ""} alt="" />
+                  <img src={map.imageUrl ?? ""} alt="" />
                 ) : <span className={styles.mapInitial}>{map.name.slice(0, 2).toUpperCase()}</span>}
                 <strong>{map.name}</strong>
               </div>
@@ -892,9 +892,9 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
               <article className={styles.trackCard} key={index}>
                 <div className={styles.trackCardTop}>
                   <div className={styles.trackMapLogo}>
-                    {map?.logoUrl || map?.imageUrl ? (
+                    {map?.logoUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={map.logoUrl ?? map.imageUrl ?? ""} alt="" />
+                      <img src={map.logoUrl ?? ""} alt="" />
                     ) : <span>{map?.name.slice(0, 2).toUpperCase() ?? "AG"}</span>}
                   </div>
                   <div className={styles.trackTitle}>
