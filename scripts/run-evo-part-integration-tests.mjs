@@ -16,11 +16,12 @@ function fail(message) {
 
 function getTestDatabaseConfig() {
   const connectionString = process.env.EVO_PART_TEST_DATABASE_URL;
+  const expectedHostname = process.env.EVO_PART_TEST_DATABASE_HOST;
   const expectedDatabaseName = process.env.EVO_PART_TEST_DATABASE_NAME;
 
-  if (!connectionString || !expectedDatabaseName) {
+  if (!connectionString || !expectedHostname || !expectedDatabaseName) {
     throw new Error(
-      "Set EVO_PART_TEST_DATABASE_URL and EVO_PART_TEST_DATABASE_NAME explicitly.",
+      "Set EVO_PART_TEST_DATABASE_URL, EVO_PART_TEST_DATABASE_HOST, and EVO_PART_TEST_DATABASE_NAME explicitly.",
     );
   }
 
@@ -37,6 +38,18 @@ function getTestDatabaseConfig() {
 
   if (!url.hostname || url.hostname.toLowerCase().includes("supabase")) {
     throw new Error("Supabase and hostless database URLs are not permitted.");
+  }
+
+  const urlHostname = url.hostname.toLowerCase().replace(/\.$/, "");
+  const configuredHostname = expectedHostname
+    .trim()
+    .toLowerCase()
+    .replace(/\.$/, "");
+
+  if (!configuredHostname || urlHostname !== configuredHostname) {
+    throw new Error(
+      "The URL hostname does not match EVO_PART_TEST_DATABASE_HOST.",
+    );
   }
 
   if (!/(?:^|[._-])test(?:$|[._-])/i.test(expectedDatabaseName)) {
