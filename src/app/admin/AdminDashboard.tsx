@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition, type FormEvent } from "react";
+import { useMemo, useState, useTransition, type FormEvent, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   logoutAdmin,
@@ -208,6 +208,7 @@ const EMPTY_MAPS: MapItem[] = [];
 const EMPTY_RECORDS: AdminRecordItem[] = [];
 const EMPTY_TIE_PACKAGES: UnresolvedTiePackage[] = [];
 
+
 function SectionUnavailable({
   section,
   reason,
@@ -264,6 +265,7 @@ export default function AdminDashboard({
 
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [uploadingImage, setUploadingImage] = useState<string | null>(null);
 
   // Car state
   const [carSearch, setCarSearch] = useState("");
@@ -358,6 +360,70 @@ export default function AdminDashboard({
       return matchesSearch && matchesStatus;
     });
   }, [selectedMap, trackSearch, trackStatusFilter]);
+
+  async function uploadImage(
+    event: ChangeEvent<HTMLInputElement>,
+    folder: string,
+    uploadKey: string,
+    onUploaded: (url: string) => void,
+  ) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+  
+    input.value = "";
+  
+    if (!file) return;
+  
+    setError("");
+    setMessage("");
+  
+    if (file.size === 0 || file.size > 5 * 1024 * 1024) {
+      setError("Image must be between 1 byte and 5 MB.");
+      return;
+    }
+  
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/avif",
+    ];
+  
+    if (!allowedTypes.includes(file.type)) {
+      setError("Only JPEG, PNG, WebP, and AVIF images are supported.");
+      return;
+    }
+  
+    setUploadingImage(uploadKey);
+  
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("folder", folder);
+  
+      const response = await fetch("/api/admin/upload", {
+        method: "POST",
+        body: formData,
+      });
+  
+      const result = await response.json();
+  
+      if (!response.ok || typeof result.url !== "string") {
+        throw new Error(result.error || "Image upload failed.");
+      }
+  
+      onUploaded(result.url);
+      setMessage("Image uploaded successfully.");
+    } catch (uploadError) {
+      setError(
+        uploadError instanceof Error
+          ? uploadError.message
+          : "Unable to upload image.",
+      );
+    } finally {
+      setUploadingImage(null);
+    }
+  }
 
   // Car handlers
   function openCreateCarForm() {
@@ -1008,6 +1074,21 @@ export default function AdminDashboard({
                   </div>
 
                   <label className={styles.field}>
+                    <span>Upload Car Image</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/avif"
+                      disabled={uploadingImage !== null}
+                      onChange={(event) =>
+                        uploadImage(event, "cars", "car", (url) =>
+                          updateCarForm("imageUrl", url),
+                        )
+                      }
+                    />
+                    {uploadingImage === "car" && <span>Uploading...</span>}
+                  </label>
+
+                  <label className={styles.field}>
                     <span>Image URL</span>
                     <input
                       type="url"
@@ -1305,6 +1386,24 @@ export default function AdminDashboard({
                       </div>
 
                       <label className={styles.field}>
+                        <span>Upload Evo Part Image</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,image/avif"
+                          disabled={uploadingImage !== null}
+                          onChange={(event) =>
+                            uploadImage(event, "evo-parts", "evo-part", (url) =>
+                              setEvoPartForm((current) => ({
+                                ...current,
+                                imageUrl: url,
+                              })),
+                            )
+                          }
+                        />
+                        {uploadingImage === "evo-part" && <span>Uploading...</span>}
+                      </label>
+
+                      <label className={styles.field}>
                         <span>Image URL</span>
                         <input
                           type="url"
@@ -1536,6 +1635,24 @@ export default function AdminDashboard({
                   </label>
 
                   <label className={styles.field}>
+                    <span>Upload Map Logo</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/avif"
+                      disabled={uploadingImage !== null}
+                      onChange={(event) =>
+                        uploadImage(event, "map-logos", "map-logo", (url) =>
+                          setMapForm((current) => ({
+                            ...current,
+                            logoUrl: url,
+                          })),
+                        )
+                      }
+                    />
+                    {uploadingImage === "map-logo" && <span>Uploading...</span>}
+                  </label>
+
+                  <label className={styles.field}>
                     <span>Map Logo URL</span>
                     <input
                         type="url"
@@ -1548,6 +1665,24 @@ export default function AdminDashboard({
                         }
                         placeholder="https://..."
                     />
+                    </label>
+
+                    <label className={styles.field}>
+                      <span>Upload Map Image</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/avif"
+                        disabled={uploadingImage !== null}
+                        onChange={(event) =>
+                          uploadImage(event, "maps", "map", (url) =>
+                            setMapForm((current) => ({
+                              ...current,
+                              imageUrl: url,
+                            })),
+                          )
+                        }
+                      />
+                      {uploadingImage === "map" && <span>Uploading...</span>}
                     </label>
 
                     <label className={styles.field}>
@@ -1822,6 +1957,24 @@ export default function AdminDashboard({
                         />
                       </label>
                     </div>
+
+                    <label className={styles.field}>
+                      <span>Upload Track Image</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/avif"
+                        disabled={uploadingImage !== null}
+                        onChange={(event) =>
+                          uploadImage(event, "tracks", "track", (url) =>
+                            setTrackForm((current) => ({
+                              ...current,
+                              imageUrl: url,
+                            })),
+                          )
+                        }
+                      />
+                      {uploadingImage === "track" && <span>Uploading...</span>}
+                    </label>
 
                     <label className={styles.field}>
                       <span>Track Image URL</span>
