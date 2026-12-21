@@ -1,6 +1,10 @@
 import "server-only";
 
 import { Prisma } from "../../../generated/prisma/client";
+import {
+  reconcileIdentities,
+  type RecordIdentity,
+} from "./record-service";
 import { prisma } from "@/lib/prisma";
 
 type FixedProgression = "STOCK" | "STAR" | "MAX" | "GOLD";
@@ -388,6 +392,88 @@ export async function duplicateConfiguration(configurationId: string) {
         nonFixedProgression: original.nonFixedProgression,
         evoWeight: original.evoWeight,
         evoParts,
+      });
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+  );
+}
+
+/**
+ * Deactivate a Configuration and its Records atomically, then reconcile every
+ * affected Tie Package identity.
+ */
+export async function deactivateConfiguration(configurationId: string) {
+  requireId(configurationId, "Configuration");
+
+  return prisma.$transaction(
+    async (tx) => {
+      const configuration = await tx.configuration.findUnique({
+        where: { id: configurationId },
+        select: { id: true },
+      });
+
+      if (!configuration) {
+        throw new Error("Configuration not found.");
+      }
+
+      const identities: RecordIdentity[] = await tx.record.findMany({
+        where: { configurationId },
+        select: { trackId: true, bestTimeMs: true },
+      });
+
+      await tx.configuration.update({
+        where: { id: configurationId },
+        data: { isActive: false },
+      });
+
+      await tx.record.updateMany({
+        where: { configurationId, isActive: true },
+        data: { isActive: false },
+      });
+
+      await reconcileIdentities(tx, identities);
+
+      return tx.configuration.findUniqueOrThrow({
+        where: { id: configurationId },
+      });
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+  );
+}
+
+/**
+ * Reactivate only the Configuration. Its parent Car and assigned Evo Parts
+ * must be active; its Records remain inactive until explicitly restored.
+ */
+export async function reactivateConfiguration(configurationId: string) {
+  requireId(configurationId, "Configuration");
+
+  return prisma.$transaction(
+    async (tx) => {
+      const configuration = await tx.configuration.findUnique({
+        where: { id: configurationId },
+        select: {
+          id: true,
+          car: { select: { isActive: true } },
+          evoAssignments: {
+            select: { part: { select: { isActive: true } } },
+          },
+        },
+      });
+
+      if (!configuration) {
+        throw new Error("Configuration not found.");
+      }
+      if (!configuration.car.isActive) {
+        throw new Error("Reactivate the owning Car before this Configuration.");
+      }
+      if (configuration.evoAssignments.some(({ part }) => !part.isActive)) {
+        throw new Error("Reactivate assigned Evo Parts before this Configuration.");
+      }
+
+      return tx.configuration.update({
+        where: { id: configurationId },
+        data: { isActive: true },
       });
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },

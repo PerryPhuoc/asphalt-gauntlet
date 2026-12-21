@@ -13,6 +13,11 @@ import {
   reactivateMap,
   reactivateTrack,
 } from "@/lib/admin/map-track-service";
+import { deactivateCar, reactivateCar } from "@/lib/admin/car-service";
+import {
+  deactivateConfiguration,
+  reactivateConfiguration,
+} from "@/lib/admin/configuration-service";
 
 const CAR_CLASSES = ["D", "C", "B", "A", "S"] as const;
 type CarClassValue = (typeof CAR_CLASSES)[number];
@@ -212,10 +217,11 @@ export async function setCarActive(
   }
 
   try {
-    await prisma.car.update({
-      where: { id },
-      data: { isActive },
-    });
+    if (isActive) {
+      await reactivateCar(id);
+    } else {
+      await deactivateCar(id);
+    }
 
     revalidatePath("/admin");
     revalidatePath("/");
@@ -232,6 +238,44 @@ export async function setCarActive(
     return {
       success: false,
       message: "Unable to update this car. Please try again.",
+    };
+  }
+}
+
+export async function setConfigurationActive(
+  id: string,
+  isActive: boolean,
+): Promise<ActionResult> {
+  if (!(await verifyAdminSession())) {
+    return { success: false, message: "Your Admin session has expired." };
+  }
+
+  if (!id.trim()) {
+    return { success: false, message: "Invalid Configuration ID." };
+  }
+
+  try {
+    if (isActive) {
+      await reactivateConfiguration(id);
+    } else {
+      await deactivateConfiguration(id);
+    }
+
+    revalidatePath("/admin");
+    revalidatePath("/");
+
+    return {
+      success: true,
+      message: isActive
+        ? "Configuration restored successfully."
+        : "Configuration deactivated successfully.",
+    };
+  } catch (error) {
+    console.error("Failed to update Configuration status:", error);
+
+    return {
+      success: false,
+      message: "Unable to update this Configuration. Please try again.",
     };
   }
 }
