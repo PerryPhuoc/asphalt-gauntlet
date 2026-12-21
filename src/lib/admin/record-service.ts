@@ -1,6 +1,10 @@
 import "server-only";
 
 import { Prisma } from "../../../generated/prisma/client";
+import {
+  deduplicateTiePackageIdentities,
+  getTiePackageReconciliationPlan,
+} from "./tie-package-reconciliation";
 import { prisma } from "@/lib/prisma";
 
 export type SaveRecordInput = {
@@ -160,10 +164,16 @@ async function reconcileTiePackage(
     select: {
       id: true,
       defaultRecordId: true,
+      needsDefault: true,
     },
   });
 
-  if (memberRecordIds.length < 2) {
+  const plan = getTiePackageReconciliationPlan(
+    existingPackage,
+    memberRecordIds,
+  );
+
+  if (plan.kind === "delete") {
     if (existingPackage) {
       await tx.tiePackageMember.deleteMany({
         where: { tiePackageId: existingPackage.id },
@@ -175,19 +185,12 @@ async function reconcileTiePackage(
     return;
   }
 
-  const defaultIsStillMember =
-    existingPackage?.defaultRecordId !== null &&
-    existingPackage?.defaultRecordId !== undefined &&
-    memberRecordIds.includes(existingPackage.defaultRecordId);
-
   const tiePackage = existingPackage
     ? await tx.tiePackage.update({
         where: { id: existingPackage.id },
         data: {
-          defaultRecordId: defaultIsStillMember
-            ? existingPackage.defaultRecordId
-            : null,
-          needsDefault: !defaultIsStillMember,
+          defaultRecordId: plan.defaultRecordId,
+          needsDefault: plan.needsDefault,
         },
         select: { id: true },
       })
@@ -195,8 +198,8 @@ async function reconcileTiePackage(
         data: {
           trackId: identity.trackId,
           bestTimeMs: identity.bestTimeMs,
-          defaultRecordId: null,
-          needsDefault: true,
+          defaultRecordId: plan.defaultRecordId,
+          needsDefault: plan.needsDefault,
         },
         select: { id: true },
       });
@@ -206,7 +209,7 @@ async function reconcileTiePackage(
   });
 
   await tx.tiePackageMember.createMany({
-    data: memberRecordIds.map((recordId) => ({
+    data: plan.memberRecordIds.map((recordId) => ({
       tiePackageId: tiePackage.id,
       recordId,
     })),
@@ -217,16 +220,7 @@ export async function reconcileIdentities(
   tx: Prisma.TransactionClient,
   identities: RecordIdentity[],
 ): Promise<void> {
-  const uniqueIdentities = new Map<string, RecordIdentity>();
-
-  for (const identity of identities) {
-    uniqueIdentities.set(
-      `${identity.trackId}:${identity.bestTimeMs}`,
-      identity,
-    );
-  }
-
-  for (const identity of uniqueIdentities.values()) {
+  for (const identity of deduplicateTiePackageIdentities(identities)) {
     await reconcileTiePackage(tx, identity);
   }
 }

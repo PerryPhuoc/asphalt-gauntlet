@@ -10,6 +10,10 @@ import {
   getTiePackageSelectionKey,
   resolveTiePackageSelections,
 } from "./tie-package-selection";
+import {
+  deduplicateTiePackageIdentities,
+  getTiePackageReconciliationPlan,
+} from "./admin/tie-package-reconciliation";
 
 function member(
   recordId: string,
@@ -413,4 +417,89 @@ test("keeps visitor selection keys independent per canonical lineup", () => {
     getTiePackageSelectionKey(firstLineup, "package-a"),
     getTiePackageSelectionKey(otherLineup, "package-a"),
   );
+});
+
+test("preserves only a valid default that is not already marked unresolved", () => {
+  const plan = getTiePackageReconciliationPlan(
+    { needsDefault: false, defaultRecordId: "member-1" },
+    ["member-1", "member-2"],
+  );
+
+  assert.deepEqual(plan, {
+    kind: "upsert",
+    memberRecordIds: ["member-1", "member-2"],
+    defaultRecordId: "member-1",
+    needsDefault: false,
+  });
+});
+
+test("clears a default that is no longer an eligible member", () => {
+  const plan = getTiePackageReconciliationPlan(
+    { needsDefault: false, defaultRecordId: "inactive-member" },
+    ["member-1", "member-2"],
+  );
+
+  assert.deepEqual(plan, {
+    kind: "upsert",
+    memberRecordIds: ["member-1", "member-2"],
+    defaultRecordId: null,
+    needsDefault: true,
+  });
+});
+
+test("corrects a non-null default when needsDefault is already true", () => {
+  const plan = getTiePackageReconciliationPlan(
+    { needsDefault: true, defaultRecordId: "member-1" },
+    ["member-1", "member-2"],
+  );
+
+  assert.deepEqual(plan, {
+    kind: "upsert",
+    memberRecordIds: ["member-1", "member-2"],
+    defaultRecordId: null,
+    needsDefault: true,
+  });
+});
+
+test("does not automatically choose a default when none is valid", () => {
+  const plan = getTiePackageReconciliationPlan(
+    { needsDefault: false, defaultRecordId: null },
+    ["eligible-member-1", "eligible-member-2"],
+  );
+
+  assert.deepEqual(plan, {
+    kind: "upsert",
+    memberRecordIds: ["eligible-member-1", "eligible-member-2"],
+    defaultRecordId: null,
+    needsDefault: true,
+  });
+});
+
+test("plans package dissolution with fewer than two eligible members", () => {
+  assert.deepEqual(
+    getTiePackageReconciliationPlan(
+      { needsDefault: false, defaultRecordId: "member-1" },
+      ["member-1"],
+    ),
+    { kind: "delete" },
+  );
+  assert.deepEqual(
+    getTiePackageReconciliationPlan(null, []),
+    { kind: "delete" },
+  );
+});
+
+test("deduplicates affected Track and BestTime identities", () => {
+  const identities = [
+    { trackId: "track-1", bestTimeMs: 1000, source: "record-a" },
+    { trackId: "track-1", bestTimeMs: 1000, source: "record-b" },
+    { trackId: "track-1", bestTimeMs: 1001, source: "record-c" },
+    { trackId: "track-2", bestTimeMs: 1000, source: "record-d" },
+  ];
+
+  assert.deepEqual(deduplicateTiePackageIdentities(identities), [
+    { trackId: "track-1", bestTimeMs: 1000, source: "record-b" },
+    { trackId: "track-1", bestTimeMs: 1001, source: "record-c" },
+    { trackId: "track-2", bestTimeMs: 1000, source: "record-d" },
+  ]);
 });
