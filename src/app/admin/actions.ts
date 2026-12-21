@@ -2,24 +2,46 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { prisma } from "@/lib/prisma";
 import {
   verifyAdminSession,
   destroyAdminSession,
 } from "@/lib/admin-auth";
 import {
+  createMap,
   createTrack,
   deactivateMap,
   deactivateTrack,
+  hardDeleteMap as hardDeleteMapService,
+  hardDeleteTrack as hardDeleteTrackService,
   reactivateMap,
   reactivateTrack,
+  updateMap,
   updateTrack,
 } from "@/lib/admin/map-track-service";
-import { deactivateCar, reactivateCar } from "@/lib/admin/car-service";
 import {
+  deactivateCar,
+  hardDeleteCar as hardDeleteCarService,
+  reactivateCar,
+  saveCar as saveCarService,
+} from "@/lib/admin/car-service";
+import {
+  createConfiguration,
   deactivateConfiguration,
+  duplicateConfiguration as duplicateConfigurationService,
+  getConfigurationRecordCount as getConfigurationRecordCountService,
+  hardDeleteConfiguration as hardDeleteConfigurationService,
   reactivateConfiguration,
+  updateConfiguration,
+  type SaveConfigurationInput,
 } from "@/lib/admin/configuration-service";
+import {
+  createRecord,
+  hardDeleteRecord as hardDeleteRecordService,
+  setRecordActive as setRecordActiveService,
+  setTiePackageDefault as setTiePackageDefaultService,
+  updateRecord,
+  type SaveRecordInput,
+} from "@/lib/admin/record-service";
 import {
   hardDeleteEvoPart as hardDeleteEvoPartService,
   listEvoPartsForCar,
@@ -99,6 +121,34 @@ function isDuplicateError(error: unknown): boolean {
     "code" in error &&
     error.code === "P2002"
   );
+}
+
+function getActionFailureMessage(error: unknown, fallback: string): string {
+  const isObject = typeof error === "object" && error !== null;
+  const code =
+    isObject && "code" in error && typeof error.code === "string"
+      ? error.code
+      : null;
+  const name =
+    isObject && "name" in error && typeof error.name === "string"
+      ? error.name
+      : null;
+
+  if (code === "P2021" || code === "P2022") {
+    return "The current database schema is incompatible with this operation. Contact an administrator before retrying.";
+  }
+
+  if (
+    code === "P1000" ||
+    code === "P1001" ||
+    code === "P1002" ||
+    code === "P1017" ||
+    name === "PrismaClientInitializationError"
+  ) {
+    return "The database is currently unavailable. Please try again later.";
+  }
+
+  return fallback;
 }
 
 function validateCar(input: SaveCarInput): string | null {
@@ -220,23 +270,15 @@ export async function saveCar(
       return { success: false, message: validationError };
     }
   
-    const data = {
-      brand: input.brand.trim(),
-      name: input.name.trim(),
-      class: input.carClass as CarClassValue,
-      imageUrl: input.imageUrl.trim() || null,
-      maxStarLevel: input.maxStarLevel,
-    };
-  
     try {
-      if (input.id) {
-        await prisma.car.update({
-          where: { id: input.id },
-          data,
-        });
-      } else {
-        await prisma.car.create({ data });
-      }
+      await saveCarService({
+        id: input.id,
+        brand: input.brand,
+        name: input.name,
+        carClass: input.carClass as CarClassValue,
+        imageUrl: input.imageUrl.trim() || null,
+        maxStarLevel: input.maxStarLevel,
+      });
   
       revalidatePath("/admin");
       revalidatePath("/");
@@ -259,7 +301,10 @@ export async function saveCar(
   
       return {
         success: false,
-        message: "Unable to save this car. Please try again.",
+        message: getActionFailureMessage(
+          error,
+          "Unable to save this car. Please try again.",
+        ),
       };
     }
   }
@@ -286,7 +331,10 @@ export async function getEvoPartsForCar(
     console.error("Failed to load Evo Parts:", error);
     return {
       success: false,
-      message: "Unable to load Evo Parts for this Car. Please try again.",
+      message: getActionFailureMessage(
+        error,
+        "Unable to load Evo Parts for this Car. Please try again.",
+      ),
       parts: [],
     };
   }
@@ -327,7 +375,10 @@ export async function saveEvoPart(
     console.error("Failed to save Evo Part:", error);
     return {
       success: false,
-      message: "Unable to save this Evo Part. Please try again.",
+      message: getActionFailureMessage(
+        error,
+        "Unable to save this Evo Part. Please try again.",
+      ),
     };
   }
 }
@@ -364,7 +415,10 @@ export async function setEvoPartActive(
     console.error("Failed to update Evo Part status:", error);
     return {
       success: false,
-      message: "Unable to update this Evo Part. Please try again.",
+      message: getActionFailureMessage(
+        error,
+        "Unable to update this Evo Part. Please try again.",
+      ),
     };
   }
 }
@@ -389,7 +443,10 @@ export async function hardDeleteEvoPart(id: string): Promise<ActionResult> {
     console.error("Failed to delete Evo Part:", error);
     return {
       success: false,
-      message: "Unable to delete this Evo Part. Please try again.",
+      message: getActionFailureMessage(
+        error,
+        "Unable to delete this Evo Part. Please try again.",
+      ),
     };
   }
 }
@@ -427,7 +484,10 @@ export async function setCarActive(
 
     return {
       success: false,
-      message: "Unable to update this car. Please try again.",
+      message: getActionFailureMessage(
+        error,
+        "Unable to update this car. Please try again.",
+      ),
     };
   }
 }
@@ -465,7 +525,10 @@ export async function setConfigurationActive(
 
     return {
       success: false,
-      message: "Unable to update this Configuration. Please try again.",
+      message: getActionFailureMessage(
+        error,
+        "Unable to update this Configuration. Please try again.",
+      ),
     };
   }
 }
@@ -483,20 +546,19 @@ export async function saveMap(
     return { success: false, message: validationError };
   }
 
-    const data = {
-        name: input.name.trim(),
-        logoUrl: input.logoUrl.trim() || null,
-        imageUrl: input.imageUrl.trim() || null,
-    };
-
   try {
     if (input.id) {
-      await prisma.map.update({
-        where: { id: input.id },
-        data,
+      await updateMap(input.id, {
+        name: input.name,
+        logoUrl: input.logoUrl.trim() || null,
+        imageUrl: input.imageUrl.trim() || null,
       });
     } else {
-      await prisma.map.create({ data });
+      await createMap({
+        name: input.name,
+        logoUrl: input.logoUrl.trim() || null,
+        imageUrl: input.imageUrl.trim() || null,
+      });
     }
 
     revalidatePath("/admin");
@@ -516,11 +578,18 @@ export async function saveMap(
       };
     }
 
+    if (error instanceof Error && error.name === "Error") {
+      return { success: false, message: error.message };
+    }
+
     console.error("Failed to save Map:", error);
 
     return {
       success: false,
-      message: "Unable to save this Map. Please try again.",
+      message: getActionFailureMessage(
+        error,
+        "Unable to save this Map. Please try again.",
+      ),
     };
   }
 }
@@ -558,7 +627,10 @@ export async function setMapActive(
 
     return {
       success: false,
-      message: "Unable to update this Map. Please try again.",
+      message: getActionFailureMessage(
+        error,
+        "Unable to update this Map. Please try again.",
+      ),
     };
   }
 }
@@ -599,10 +671,7 @@ export async function saveTrack(
         : "Track created successfully.",
     };
   } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message === "The selected Map does not exist."
-    ) {
+    if (error instanceof Error && error.name === "Error") {
       return { success: false, message: error.message };
     }
 
@@ -610,7 +679,10 @@ export async function saveTrack(
 
     return {
       success: false,
-      message: "Unable to save this Track. Please try again.",
+      message: getActionFailureMessage(
+        error,
+        "Unable to save this Track. Please try again.",
+      ),
     };
   }
 }
@@ -648,7 +720,357 @@ export async function setTrackActive(
 
     return {
       success: false,
-      message: "Unable to update this Track. Please try again.",
+      message: getActionFailureMessage(
+        error,
+        "Unable to update this Track. Please try again.",
+      ),
+    };
+  }
+}
+
+export async function hardDeleteCar(id: string): Promise<ActionResult> {
+  if (!(await verifyAdminSession())) {
+    return { success: false, message: "Your Admin session has expired." };
+  }
+
+  try {
+    await hardDeleteCarService(id);
+    revalidatePath("/admin");
+    revalidatePath("/");
+    return { success: true, message: "Car deleted permanently." };
+  } catch (error) {
+    if (error instanceof Error && error.name === "Error") {
+      return { success: false, message: error.message };
+    }
+    console.error("Failed to delete Car:", error);
+    return {
+      success: false,
+      message: getActionFailureMessage(
+        error,
+        "Unable to delete this Car. Please try again.",
+      ),
+    };
+  }
+}
+
+export async function getConfigurationRecordCount(
+  id: string,
+): Promise<ActionResult & { recordCount: number }> {
+  if (!(await verifyAdminSession())) {
+    return {
+      success: false,
+      message: "Your Admin session has expired.",
+      recordCount: 0,
+    };
+  }
+
+  try {
+    const recordCount = await getConfigurationRecordCountService(id);
+    return { success: true, message: "", recordCount };
+  } catch (error) {
+    if (error instanceof Error && error.name === "Error") {
+      return { success: false, message: error.message, recordCount: 0 };
+    }
+    console.error("Failed to count Configuration Records:", error);
+    return {
+      success: false,
+      message: getActionFailureMessage(
+        error,
+        "Unable to check affected Records. Please try again.",
+      ),
+      recordCount: 0,
+    };
+  }
+}
+
+export async function saveConfiguration(
+  input: SaveConfigurationInput & {
+    id?: string | null;
+    confirmAffectedRecords?: boolean;
+    expectedRecordCount?: number;
+  },
+): Promise<ActionResult & { configurationId?: string }> {
+  if (!(await verifyAdminSession())) {
+    return { success: false, message: "Your Admin session has expired." };
+  }
+
+  if (
+    !input ||
+    typeof input !== "object" ||
+    !Array.isArray(input.evoParts) ||
+    typeof input.carId !== "string"
+  ) {
+    return { success: false, message: "Invalid Configuration details." };
+  }
+
+  try {
+    const configuration = input.id
+      ? await updateConfiguration({
+          ...input,
+          id: input.id,
+        })
+      : await createConfiguration(input);
+
+    revalidatePath("/admin");
+    revalidatePath("/");
+    return {
+      success: true,
+      message: input.id
+        ? "Configuration updated successfully."
+        : "Configuration created successfully.",
+      configurationId: configuration.id,
+    };
+  } catch (error) {
+    if (error instanceof Error && error.name === "Error") {
+      return { success: false, message: error.message };
+    }
+    console.error("Failed to save Configuration:", error);
+    return {
+      success: false,
+      message: getActionFailureMessage(
+        error,
+        "Unable to save this Configuration. Please try again.",
+      ),
+    };
+  }
+}
+
+export async function duplicateConfiguration(
+  id: string,
+): Promise<ActionResult & { configurationId?: string }> {
+  if (!(await verifyAdminSession())) {
+    return { success: false, message: "Your Admin session has expired." };
+  }
+
+  try {
+    const configuration = await duplicateConfigurationService(id);
+    revalidatePath("/admin");
+    revalidatePath("/");
+    return {
+      success: true,
+      message: "Configuration duplicated successfully.",
+      configurationId: configuration.id,
+    };
+  } catch (error) {
+    if (error instanceof Error && error.name === "Error") {
+      return { success: false, message: error.message };
+    }
+    console.error("Failed to duplicate Configuration:", error);
+    return {
+      success: false,
+      message: getActionFailureMessage(
+        error,
+        "Unable to duplicate this Configuration. Please try again.",
+      ),
+    };
+  }
+}
+
+export async function hardDeleteConfiguration(id: string): Promise<ActionResult> {
+  if (!(await verifyAdminSession())) {
+    return { success: false, message: "Your Admin session has expired." };
+  }
+
+  try {
+    await hardDeleteConfigurationService(id);
+    revalidatePath("/admin");
+    revalidatePath("/");
+    return { success: true, message: "Configuration deleted permanently." };
+  } catch (error) {
+    if (error instanceof Error && error.name === "Error") {
+      return { success: false, message: error.message };
+    }
+    console.error("Failed to delete Configuration:", error);
+    return {
+      success: false,
+      message: getActionFailureMessage(
+        error,
+        "Unable to delete this Configuration. Please try again.",
+      ),
+    };
+  }
+}
+
+export async function saveRecord(
+  input: SaveRecordInput & { id?: string | null },
+): Promise<ActionResult & { recordId?: string }> {
+  if (!(await verifyAdminSession())) {
+    return { success: false, message: "Your Admin session has expired." };
+  }
+
+  if (
+    !input ||
+    typeof input !== "object" ||
+    typeof input.trackId !== "string" ||
+    typeof input.configurationId !== "string" ||
+    (typeof input.youtubeUrl !== "string" && input.youtubeUrl !== null)
+  ) {
+    return { success: false, message: "Invalid Record details." };
+  }
+
+  try {
+    const record = input.id
+      ? await updateRecord({ ...input, id: input.id })
+      : await createRecord(input);
+    revalidatePath("/admin");
+    revalidatePath("/");
+    return {
+      success: true,
+      message: input.id
+        ? "Record updated successfully."
+        : "Record created successfully.",
+      recordId: record.id,
+    };
+  } catch (error) {
+    if (error instanceof Error && error.name === "Error") {
+      return { success: false, message: error.message };
+    }
+    console.error("Failed to save Record:", error);
+    return {
+      success: false,
+      message: getActionFailureMessage(
+        error,
+        "Unable to save this Record. Please try again.",
+      ),
+    };
+  }
+}
+
+export async function setRecordActive(
+  id: string,
+  isActive: boolean,
+): Promise<ActionResult> {
+  if (!(await verifyAdminSession())) {
+    return { success: false, message: "Your Admin session has expired." };
+  }
+  if (typeof isActive !== "boolean") {
+    return { success: false, message: "Invalid Record status." };
+  }
+
+  try {
+    await setRecordActiveService(id, isActive);
+    revalidatePath("/admin");
+    revalidatePath("/");
+    return {
+      success: true,
+      message: isActive
+        ? "Record restored successfully."
+        : "Record deactivated successfully.",
+    };
+  } catch (error) {
+    if (error instanceof Error && error.name === "Error") {
+      return { success: false, message: error.message };
+    }
+    console.error("Failed to update Record status:", error);
+    return {
+      success: false,
+      message: getActionFailureMessage(
+        error,
+        "Unable to update this Record. Please try again.",
+      ),
+    };
+  }
+}
+
+export async function hardDeleteRecord(id: string): Promise<ActionResult> {
+  if (!(await verifyAdminSession())) {
+    return { success: false, message: "Your Admin session has expired." };
+  }
+
+  try {
+    await hardDeleteRecordService(id);
+    revalidatePath("/admin");
+    revalidatePath("/");
+    return { success: true, message: "Record deleted permanently." };
+  } catch (error) {
+    if (error instanceof Error && error.name === "Error") {
+      return { success: false, message: error.message };
+    }
+    console.error("Failed to delete Record:", error);
+    return {
+      success: false,
+      message: getActionFailureMessage(
+        error,
+        "Unable to delete this Record. Please try again.",
+      ),
+    };
+  }
+}
+
+export async function hardDeleteTrack(id: string): Promise<ActionResult> {
+  if (!(await verifyAdminSession())) {
+    return { success: false, message: "Your Admin session has expired." };
+  }
+
+  try {
+    await hardDeleteTrackService(id);
+    revalidatePath("/admin");
+    revalidatePath("/");
+    return { success: true, message: "Track deleted permanently." };
+  } catch (error) {
+    if (error instanceof Error && error.name === "Error") {
+      return { success: false, message: error.message };
+    }
+    console.error("Failed to delete Track:", error);
+    return {
+      success: false,
+      message: getActionFailureMessage(
+        error,
+        "Unable to delete this Track. Please try again.",
+      ),
+    };
+  }
+}
+
+export async function hardDeleteMap(id: string): Promise<ActionResult> {
+  if (!(await verifyAdminSession())) {
+    return { success: false, message: "Your Admin session has expired." };
+  }
+
+  try {
+    await hardDeleteMapService(id);
+    revalidatePath("/admin");
+    revalidatePath("/");
+    return { success: true, message: "Map deleted permanently." };
+  } catch (error) {
+    if (error instanceof Error && error.name === "Error") {
+      return { success: false, message: error.message };
+    }
+    console.error("Failed to delete Map:", error);
+    return {
+      success: false,
+      message: getActionFailureMessage(
+        error,
+        "Unable to delete this Map. Please try again.",
+      ),
+    };
+  }
+}
+
+export async function setTiePackageDefault(
+  tiePackageId: string,
+  recordId: string,
+): Promise<ActionResult> {
+  if (!(await verifyAdminSession())) {
+    return { success: false, message: "Your Admin session has expired." };
+  }
+
+  try {
+    await setTiePackageDefaultService(tiePackageId, recordId);
+    revalidatePath("/admin");
+    revalidatePath("/");
+    return { success: true, message: "Tie Package default selected." };
+  } catch (error) {
+    if (error instanceof Error && error.name === "Error") {
+      return { success: false, message: error.message };
+    }
+    console.error("Failed to set Tie Package default:", error);
+    return {
+      success: false,
+      message: getActionFailureMessage(
+        error,
+        "Unable to set this Tie Package default. Please try again.",
+      ),
     };
   }
 }

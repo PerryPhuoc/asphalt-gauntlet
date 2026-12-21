@@ -114,6 +114,27 @@ async function validateActiveParents(
   }
 }
 
+async function validateParentsExist(
+  tx: Prisma.TransactionClient,
+  input: Pick<SaveRecordInput, "trackId" | "configurationId">,
+): Promise<void> {
+  const [track, configuration] = await Promise.all([
+    tx.track.findUnique({
+      where: { id: input.trackId },
+      select: { id: true },
+    }),
+    tx.configuration.findUnique({
+      where: { id: input.configurationId },
+      select: { id: true },
+    }),
+  ]);
+
+  if (!track) throw new Error("The selected Track does not exist.");
+  if (!configuration) {
+    throw new Error("The selected Configuration does not exist.");
+  }
+}
+
 async function findDuplicateRecord(
   tx: Prisma.TransactionClient,
   trackId: string,
@@ -292,7 +313,11 @@ export async function updateRecord(input: UpdateRecordInput) {
 
       if (!existing) throw new Error("Record not found.");
 
-      await validateActiveParents(tx, input);
+      if (existing.isActive) {
+        await validateActiveParents(tx, input);
+      } else {
+        await validateParentsExist(tx, input);
+      }
 
       const duplicate = await findDuplicateRecord(
         tx,
@@ -520,4 +545,85 @@ export async function setTiePackageDefault(
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );
+}
+
+/** Admin read model: include inactive Records and unresolved Tie Packages. */
+export async function listAdminRecords() {
+  const [records, tiePackages] = await Promise.all([
+    prisma.record.findMany({
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        trackId: true,
+        configurationId: true,
+        bestTimeMs: true,
+        averageTimeMs: true,
+        youtubeUrl: true,
+        isActive: true,
+        track: {
+          select: {
+            id: true,
+            name: true,
+            isActive: true,
+            map: { select: { id: true, name: true, isActive: true } },
+          },
+        },
+        configuration: {
+          select: {
+            id: true,
+            carId: true,
+            fixedProgression: true,
+            starLevel: true,
+            nonFixedProgression: true,
+            evoWeight: true,
+            isActive: true,
+            car: {
+              select: {
+                id: true,
+                brand: true,
+                name: true,
+                isActive: true,
+              },
+            },
+          },
+        },
+      },
+    }),
+    prisma.tiePackage.findMany({
+      where: { needsDefault: true },
+      orderBy: [{ trackId: "asc" }, { bestTimeMs: "asc" }],
+      select: {
+        id: true,
+        trackId: true,
+        bestTimeMs: true,
+        defaultRecordId: true,
+        needsDefault: true,
+        track: {
+          select: {
+            id: true,
+            name: true,
+            map: { select: { name: true } },
+          },
+        },
+        members: {
+          orderBy: { recordId: "asc" },
+          select: {
+            recordId: true,
+            record: {
+              select: {
+                id: true,
+                configuration: {
+                  select: {
+                    car: { select: { brand: true, name: true } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    }),
+  ]);
+
+  return { records, tiePackages };
 }

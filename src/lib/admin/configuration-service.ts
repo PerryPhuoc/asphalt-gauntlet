@@ -248,7 +248,17 @@ async function createInTransaction(
  */
 export async function createConfiguration(input: SaveConfigurationInput) {
   return prisma.$transaction(
-    (tx) => createInTransaction(tx, input),
+    async (tx) => {
+      const car = await tx.car.findUnique({
+        where: { id: input.carId },
+        select: { isActive: true },
+      });
+      if (!car) throw new Error("The selected Car does not exist.");
+      if (!car.isActive) {
+        throw new Error("Create a Configuration only for an active Car.");
+      }
+      return createInTransaction(tx, input);
+    },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );
 }
@@ -364,7 +374,9 @@ export async function duplicateConfiguration(configurationId: string) {
       const original = await tx.configuration.findUnique({
         where: { id: configurationId },
         select: {
+          isActive: true,
           carId: true,
+          car: { select: { isActive: true } },
           fixedProgression: true,
           starLevel: true,
           nonFixedProgression: true,
@@ -374,6 +386,11 @@ export async function duplicateConfiguration(configurationId: string) {
 
       if (!original) {
         throw new Error("Configuration not found.");
+      }
+      if (!original.isActive || !original.car.isActive) {
+        throw new Error(
+          "Only an active Configuration on an active Car can be duplicated.",
+        );
       }
 
       const evoParts = await tx.configurationEvoPart.findMany({
@@ -475,6 +492,48 @@ export async function reactivateConfiguration(configurationId: string) {
         where: { id: configurationId },
         data: { isActive: true },
       });
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+  );
+}
+
+/** Hard-delete an inactive Configuration with no Records or Evo assignments. */
+export async function hardDeleteConfiguration(
+  configurationId: string,
+): Promise<void> {
+  requireId(configurationId, "Configuration");
+
+  await prisma.$transaction(
+    async (tx) => {
+      const configuration = await tx.configuration.findUnique({
+        where: { id: configurationId },
+        select: { id: true, isActive: true },
+      });
+
+      if (!configuration) throw new Error("Configuration not found.");
+      if (configuration.isActive) {
+        throw new Error(
+          "Deactivate the owning Car before permanently deleting this Configuration.",
+        );
+      }
+
+      const [recordCount, assignmentCount] = await Promise.all([
+        tx.record.count({ where: { configurationId } }),
+        tx.configurationEvoPart.count({ where: { configurationId } }),
+      ]);
+
+      if (recordCount > 0) {
+        throw new Error(
+          `Cannot delete this Configuration while ${recordCount} Record(s) reference it.`,
+        );
+      }
+      if (assignmentCount > 0) {
+        throw new Error(
+          "Remove this Configuration's Evo Part assignments before deleting it.",
+        );
+      }
+
+      await tx.configuration.delete({ where: { id: configurationId } });
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );

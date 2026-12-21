@@ -1,9 +1,51 @@
 import { redirect } from "next/navigation";
 import { verifyAdminSession } from "@/lib/admin-auth";
-import { prisma } from "@/lib/prisma";
+import { listAdminCars } from "@/lib/admin/car-service";
+import { listMapsForAdmin } from "@/lib/admin/map-track-service";
+import { listAdminRecords } from "@/lib/admin/record-service";
 import AdminDashboard from "./AdminDashboard";
 
 export const instant = false;
+
+type LoadFailureReason = "schema" | "database";
+type LoadResult<T> =
+  | { status: "available"; data: T }
+  | { status: "unavailable"; reason: LoadFailureReason };
+
+function getPrismaCode(error: unknown): string | undefined {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof error.code === "string"
+  ) {
+    return error.code;
+  }
+  return undefined;
+}
+
+async function loadSection<T>(
+  section: string,
+  load: () => Promise<T>,
+): Promise<LoadResult<T>> {
+  try {
+    return { status: "available", data: await load() };
+  } catch (error) {
+    const prismaCode = getPrismaCode(error);
+    const reason =
+      prismaCode === "P2021" || prismaCode === "P2022"
+        ? "schema"
+        : "database";
+
+    console.error("Admin section data unavailable", {
+      section,
+      reason,
+      prismaCode: prismaCode ?? "unknown",
+    });
+
+    return { status: "unavailable", reason };
+  }
+}
 
 export default async function AdminPage() {
   const isAuthenticated = await verifyAdminSession();
@@ -12,40 +54,17 @@ export default async function AdminPage() {
     redirect("/admin/login");
   }
 
-  const [cars, maps] = await Promise.all([
-    prisma.car.findMany({
-      orderBy: { name: "asc" },
-      select: {
-        id: true,
-        brand: true,
-        name: true,
-        class: true,
-        imageUrl: true,
-        maxStarLevel: true,
-        isActive: true,
-      },
-    }),
-    prisma.map.findMany({
-      orderBy: { name: "asc" },
-      select: {
-        id: true,
-        name: true,
-        logoUrl: true,
-        imageUrl: true,
-        isActive: true,
-        tracks: {
-          orderBy: { name: "asc" },
-          select: {
-            id: true,
-            mapId: true,
-            name: true,
-            imageUrl: true,
-            isActive: true,
-          },
-        },
-      },
-    }),
+  const [cars, maps, records] = await Promise.all([
+    loadSection("Cars", listAdminCars),
+    loadSection("Maps & Tracks", listMapsForAdmin),
+    loadSection("Records", listAdminRecords),
   ]);
 
-  return <AdminDashboard cars={cars} maps={maps} />;
+  return (
+    <AdminDashboard
+      cars={cars}
+      maps={maps}
+      records={records}
+    />
+  );
 }

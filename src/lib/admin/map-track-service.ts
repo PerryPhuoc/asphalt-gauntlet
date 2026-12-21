@@ -68,6 +68,29 @@ function isUniqueConstraintError(error: unknown): boolean {
   );
 }
 
+export async function listMapsForAdmin() {
+  return prisma.map.findMany({
+    orderBy: { name: "asc" },
+    select: {
+      id: true,
+      name: true,
+      logoUrl: true,
+      imageUrl: true,
+      isActive: true,
+      tracks: {
+        orderBy: { name: "asc" },
+        select: {
+          id: true,
+          mapId: true,
+          name: true,
+          imageUrl: true,
+          isActive: true,
+        },
+      },
+    },
+  });
+}
+
 /** Create a Map. Map names are unique. */
 export async function createMap(input: SaveMapInput) {
   const data = normalizeMapInput(input);
@@ -134,13 +157,22 @@ export async function updateTrack(
   const data = normalizeTrackInput(input);
   requireId(data.mapId, "Map");
 
-  const map = await prisma.map.findUnique({
-    where: { id: data.mapId },
-    select: { id: true, isActive: true },
-  });
+  const [track, map] = await Promise.all([
+    prisma.track.findUnique({
+      where: { id: trackId },
+      select: { id: true, mapId: true },
+    }),
+    prisma.map.findUnique({
+      where: { id: data.mapId },
+      select: { id: true, isActive: true },
+    }),
+  ]);
 
+  if (!track) throw new Error("Track not found.");
   if (!map) throw new Error("The selected Map does not exist.");
-  if (!map.isActive) throw new Error("A Track cannot be moved to an inactive Map.");
+  if (track.mapId !== map.id && !map.isActive) {
+    throw new Error("A Track cannot be moved to an inactive Map.");
+  }
 
   try {
     return await prisma.track.update({

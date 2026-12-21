@@ -6,31 +6,73 @@ import {
   logoutAdmin,
   saveCar,
   setCarActive,
+  hardDeleteCar,
   getEvoPartsForCar,
   saveEvoPart,
   setEvoPartActive,
   hardDeleteEvoPart,
   saveMap,
   setMapActive,
+  hardDeleteMap,
   saveTrack,
   setTrackActive,
+  hardDeleteTrack,
 } from "./actions";
+import CarConfigurations from "./CarConfigurations";
+import AdminRecordsSection from "./AdminRecordsSection";
 import {
   EVO_PART_CATEGORIES,
   type EvoPartCategoryValue,
+  type EvoWeightValue,
+  type FixedProgressionValue,
+  type NonFixedProgressionValue,
 } from "@/lib/admin/domain";
 import type { EvoPartListItem } from "@/lib/admin/evo-part-service";
 import styles from "./admin.module.css";
 
+type ConfigurationItem = {
+  id: string;
+  carId: string;
+  fixedProgression: FixedProgressionValue;
+  starLevel: number | null;
+  nonFixedProgression: NonFixedProgressionValue;
+  evoWeight: EvoWeightValue | null;
+  isActive: boolean;
+  evoAssignments: {
+    evoPartId: string;
+    slot: EvoPartCategoryValue;
+    isKeyPart: boolean;
+    part: {
+      id: string;
+      name: string;
+      category: EvoPartCategoryValue;
+      imageUrl: string | null;
+      isActive: boolean;
+    };
+  }[];
+  _count: { records: number };
+};
+
 type CarItem = {
+  id: string;
+  brand: string;
+  name: string;
+  class: string;
+  imageUrl: string | null;
+  maxStarLevel: number;
+  isActive: boolean;
+  configurations: ConfigurationItem[];
+  evoParts: {
     id: string;
-    brand: string;
+    carId: string;
+    category: EvoPartCategoryValue;
     name: string;
-    class: string | null;
     imageUrl: string | null;
-    maxStarLevel: number;
     isActive: boolean;
-  };
+    _count: { configurationAssignments: number };
+  }[];
+  _count: { configurations: number; evoParts: number };
+};
 
   type TrackItem = {
     id: string;
@@ -48,6 +90,48 @@ type MapItem = {
     isActive: boolean;
     tracks: TrackItem[];
   };
+
+type AdminRecordItem = {
+  id: string;
+  trackId: string;
+  configurationId: string;
+  bestTimeMs: number;
+  averageTimeMs: number;
+  youtubeUrl: string | null;
+  isActive: boolean;
+  track: {
+    id: string;
+    name: string;
+    isActive: boolean;
+    map: { id: string; name: string; isActive: boolean };
+  };
+  configuration: {
+    id: string;
+    carId: string;
+    fixedProgression: FixedProgressionValue;
+    starLevel: number | null;
+    nonFixedProgression: NonFixedProgressionValue;
+    evoWeight: EvoWeightValue | null;
+    isActive: boolean;
+    car: { id: string; brand: string; name: string; isActive: boolean };
+  };
+};
+
+type UnresolvedTiePackage = {
+  id: string;
+  trackId: string;
+  bestTimeMs: number;
+  defaultRecordId: string | null;
+  needsDefault: boolean;
+  track: { id: string; name: string; map: { name: string } };
+  members: {
+    recordId: string;
+    record: {
+      id: string;
+      configuration: { car: { brand: string; name: string } };
+    };
+  }[];
+};
 
 type CarForm = {
     brand: string;
@@ -101,16 +185,80 @@ const EMPTY_CAR_FORM: CarForm = {
     imageUrl: "",
   };
 
-type Props = {
-  cars: CarItem[];
-  maps: MapItem[];
+type LoadFailureReason = "schema" | "database";
+type LoadResult<T> =
+  | { status: "available"; data: T }
+  | { status: "unavailable"; reason: LoadFailureReason };
+
+type RecordsData = {
+  records: AdminRecordItem[];
+  tiePackages: UnresolvedTiePackage[];
 };
 
-type Section = "cars" | "maps";
+type Props = {
+  cars: LoadResult<CarItem[]>;
+  maps: LoadResult<MapItem[]>;
+  records: LoadResult<RecordsData>;
+};
 
-export default function AdminDashboard({ cars, maps }: Props) {
+type Section = "cars" | "maps" | "records";
+
+const EMPTY_CARS: CarItem[] = [];
+const EMPTY_MAPS: MapItem[] = [];
+const EMPTY_RECORDS: AdminRecordItem[] = [];
+const EMPTY_TIE_PACKAGES: UnresolvedTiePackage[] = [];
+
+function SectionUnavailable({
+  section,
+  reason,
+}: {
+  section: string;
+  reason: LoadFailureReason;
+}) {
+  return (
+    <section className={styles.listPanel} role="alert">
+      <div className={styles.panelHeading}>
+        <h3>{section} unavailable</h3>
+      </div>
+      <p className={styles.errorMessage}>
+        {reason === "schema"
+          ? "The database schema is not compatible with this version of the application."
+          : "The database is currently unavailable."}{" "}
+        This section&apos;s data could not be loaded, and no placeholder data is
+        being shown.
+      </p>
+    </section>
+  );
+}
+
+function getConfigurationLabel(configuration: ConfigurationItem): string {
+  return `${configuration.fixedProgression}${
+    configuration.starLevel ? ` ${configuration.starLevel}★` : ""
+  } + ${configuration.nonFixedProgression}${
+    configuration.evoWeight ? ` ${configuration.evoWeight}` : ""
+  }`;
+}
+
+export default function AdminDashboard({
+  cars: carsLoad,
+  maps: mapsLoad,
+  records: recordsLoad,
+}: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+
+  const cars =
+    carsLoad.status === "available" ? carsLoad.data : EMPTY_CARS;
+  const maps =
+    mapsLoad.status === "available" ? mapsLoad.data : EMPTY_MAPS;
+  const records =
+    recordsLoad.status === "available"
+      ? recordsLoad.data.records
+      : EMPTY_RECORDS;
+  const tiePackages =
+    recordsLoad.status === "available"
+      ? recordsLoad.data.tiePackages
+      : EMPTY_TIE_PACKAGES;
 
   const [section, setSection] = useState<Section>("cars");
 
@@ -124,6 +272,8 @@ export default function AdminDashboard({ cars, maps }: Props) {
   const [carFormOpen, setCarFormOpen] = useState(false);
   const [editingCar, setEditingCar] = useState<CarItem | null>(null);
   const [carForm, setCarForm] = useState<CarForm>(EMPTY_CAR_FORM);
+  const [selectedConfigurationCarId, setSelectedConfigurationCarId] =
+    useState("");
   const [selectedEvoCarId, setSelectedEvoCarId] = useState("");
   const [evoParts, setEvoParts] = useState<EvoPartListItem[]>([]);
   const [evoPartsLoading, setEvoPartsLoading] = useState(false);
@@ -293,6 +443,28 @@ export default function AdminDashboard({ cars, maps }: Props) {
         return;
       }
 
+      setMessage(result.message);
+      router.refresh();
+    });
+  }
+
+  function handleHardDeleteCar(car: CarItem) {
+    if (
+      !window.confirm(
+        `Permanently delete "${car.brand} ${car.name}"? This cannot be undone.`,
+      )
+    ) {
+      return;
+    }
+
+    setMessage("");
+    setError("");
+    startTransition(async () => {
+      const result = await hardDeleteCar(car.id);
+      if (!result.success) {
+        setError(result.message);
+        return;
+      }
       setMessage(result.message);
       router.refresh();
     });
@@ -502,6 +674,29 @@ export default function AdminDashboard({ cars, maps }: Props) {
     });
   }
 
+  function handleHardDeleteMap(map: MapItem) {
+    if (
+      !window.confirm(
+        `Permanently delete "${map.name}"? This cannot be undone.`,
+      )
+    ) {
+      return;
+    }
+
+    setMessage("");
+    setError("");
+    startTransition(async () => {
+      const result = await hardDeleteMap(map.id);
+      if (!result.success) {
+        setError(result.message);
+        return;
+      }
+      setMessage(result.message);
+      if (selectedMapId === map.id) setSelectedMapId("");
+      router.refresh();
+    });
+  }
+
   // Track handlers
   function openCreateTrackForm() {
     if (!selectedMap) return;
@@ -590,6 +785,28 @@ export default function AdminDashboard({ cars, maps }: Props) {
     });
   }
 
+  function handleHardDeleteTrack(track: TrackItem) {
+    if (
+      !window.confirm(
+        `Permanently delete "${track.name}"? This cannot be undone.`,
+      )
+    ) {
+      return;
+    }
+
+    setMessage("");
+    setError("");
+    startTransition(async () => {
+      const result = await hardDeleteTrack(track.id);
+      if (!result.success) {
+        setError(result.message);
+        return;
+      }
+      setMessage(result.message);
+      router.refresh();
+    });
+  }
+
   const activeCarCount = cars.filter((car) => car.isActive).length;
   const activeMapCount = maps.filter((map) => map.isActive).length;
   const activeTrackCount = maps.reduce(
@@ -645,13 +862,28 @@ export default function AdminDashboard({ cars, maps }: Props) {
           >
             Maps & Tracks
           </button>
+
+          <button
+            type="button"
+            className={`${styles.sectionTab} ${
+              section === "records" ? styles.sectionTabActive : ""
+            }`}
+            onClick={() => {
+              setSection("records");
+              setMessage("");
+              setError("");
+            }}
+          >
+            Records
+          </button>
         </nav>
 
         {message && <p className={styles.successMessage}>{message}</p>}
         {error && <p className={styles.errorMessage}>{error}</p>}
 
-        {section === "cars" && (
-          <>
+        <div hidden={section !== "cars"}>
+          {carsLoad.status === "available" ? (
+            <>
             <div className={styles.pageHeading}>
               <div>
                 <p className={styles.eyebrow}>DATABASE MANAGEMENT</p>
@@ -744,8 +976,9 @@ export default function AdminDashboard({ cars, maps }: Props) {
                         onChange={(event) =>
                           updateCarForm("carClass", event.target.value)
                         }
+                        required
                       >
-                        <option value="">Not specified</option>
+                        <option value="">Select Class</option>
                         <option value="D">Class D</option>
                         <option value="C">Class C</option>
                         <option value="B">Class B</option>
@@ -866,6 +1099,15 @@ export default function AdminDashboard({ cars, maps }: Props) {
                         <div className={styles.carName}>
                             <span>{car.brand}</span>
                             <strong>{car.name}</strong>
+                            {car.configurations.length === 0 ? (
+                              <span>No Configurations</span>
+                            ) : (
+                              car.configurations.map((configuration) => (
+                                <span key={configuration.id}>
+                                  {getConfigurationLabel(configuration)}
+                                </span>
+                              ))
+                            )}
                         </div>
                         </td>
                         <td>{car.class ?? "—"}</td>
@@ -883,6 +1125,24 @@ export default function AdminDashboard({ cars, maps }: Props) {
                         </td>
                         <td>
                           <div className={styles.rowActions}>
+                            <button
+                              className={styles.textButton}
+                              type="button"
+                              onClick={() =>
+                                setSelectedConfigurationCarId(
+                                  selectedConfigurationCarId === car.id
+                                    ? ""
+                                    : car.id,
+                                )
+                              }
+                              aria-expanded={
+                                selectedConfigurationCarId === car.id
+                              }
+                            >
+                              {selectedConfigurationCarId === car.id
+                                ? "Hide Configurations"
+                                : `Configurations (${car.configurations.length})`}
+                            </button>
                             <button
                               className={styles.textButton}
                               type="button"
@@ -913,6 +1173,18 @@ export default function AdminDashboard({ cars, maps }: Props) {
                             >
                               {car.isActive ? "Deactivate" : "Restore"}
                             </button>
+                            {!car.isActive &&
+                              car._count.configurations === 0 &&
+                              car._count.evoParts === 0 && (
+                                <button
+                                  className={styles.dangerButton}
+                                  type="button"
+                                  onClick={() => handleHardDeleteCar(car)}
+                                  disabled={isPending}
+                                >
+                                  Delete permanently
+                                </button>
+                              )}
                           </div>
                         </td>
                       </tr>
@@ -932,6 +1204,20 @@ export default function AdminDashboard({ cars, maps }: Props) {
                 Showing {filteredCars.length} of {cars.length} cars
               </p>
             </section>
+
+            {cars.map((car) =>
+              selectedConfigurationCarId === car.id ? (
+                <CarConfigurations
+                  key={car.id}
+                  carId={car.id}
+                  carName={`${car.brand} ${car.name}`}
+                  carIsActive={car.isActive}
+                  maxStarLevel={car.maxStarLevel}
+                  configurations={car.configurations}
+                  parts={car.evoParts}
+                />
+              ) : null,
+            )}
 
             {selectedEvoCar && (
               <section className={styles.listPanel}>
@@ -1171,11 +1457,15 @@ export default function AdminDashboard({ cars, maps }: Props) {
                 </p>
               </section>
             )}
-          </>
-        )}
+            </>
+          ) : (
+            <SectionUnavailable section="Cars" reason={carsLoad.reason} />
+          )}
+        </div>
 
-        {section === "maps" && (
-          <>
+        <div hidden={section !== "maps"}>
+          {mapsLoad.status === "available" ? (
+            <>
             <div className={styles.pageHeading}>
               <div>
                 <p className={styles.eyebrow}>DATABASE MANAGEMENT</p>
@@ -1411,6 +1701,16 @@ export default function AdminDashboard({ cars, maps }: Props) {
                             >
                               {map.isActive ? "Deactivate" : "Restore"}
                             </button>
+                            {!map.isActive && (
+                              <button
+                                className={styles.dangerButton}
+                                type="button"
+                                onClick={() => handleHardDeleteMap(map)}
+                                disabled={isPending}
+                              >
+                                Delete permanently
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -1453,7 +1753,7 @@ export default function AdminDashboard({ cars, maps }: Props) {
                   className={styles.primaryButton}
                   type="button"
                   onClick={openCreateTrackForm}
-                  disabled={!selectedMap}
+                  disabled={!selectedMap || !selectedMap.isActive || isPending}
                 >
                   + Add Track
                 </button>
@@ -1647,6 +1947,18 @@ export default function AdminDashboard({ cars, maps }: Props) {
                                     ? "Deactivate"
                                     : "Restore"}
                                 </button>
+                                {!track.isActive && (
+                                  <button
+                                    className={styles.dangerButton}
+                                    type="button"
+                                    onClick={() =>
+                                      handleHardDeleteTrack(track)
+                                    }
+                                    disabled={isPending}
+                                  >
+                                    Delete permanently
+                                  </button>
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -1668,9 +1980,36 @@ export default function AdminDashboard({ cars, maps }: Props) {
                   </p>
                 </>
               )}
+
             </section>
-          </>
-        )}
+            </>
+          ) : (
+            <SectionUnavailable
+              section="Maps & Tracks"
+              reason={mapsLoad.reason}
+            />
+          )}
+        </div>
+
+        <div hidden={section !== "records"}>
+          {recordsLoad.status === "available" ? (
+            <AdminRecordsSection
+              cars={
+                carsLoad.status === "available" ? carsLoad.data : null
+              }
+              maps={
+                mapsLoad.status === "available" ? mapsLoad.data : null
+              }
+              records={records}
+              tiePackages={tiePackages}
+            />
+          ) : (
+            <SectionUnavailable
+              section="Records"
+              reason={recordsLoad.reason}
+            />
+          )}
+        </div>
       </section>
     </main>
   );
