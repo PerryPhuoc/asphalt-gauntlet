@@ -787,7 +787,6 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
             aria-expanded={showAvailability}
             onClick={() => setShowAvailability((value) => !value)}
           >{showAvailability ? "CLOSE AVAILABILITY" : "AVAILABILITY"}</button>
-          <a className={`${styles.adminLink} ${availabilityStyles.adminLinkReset}`} href="/admin/login">ADMIN</a>
         </div>
       </header>
 
