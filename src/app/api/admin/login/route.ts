@@ -4,10 +4,20 @@ import {
   createAdminSession,
   verifyAdminTotp,
 } from "@/lib/admin-auth";
+import { parseLoginBody } from "./login-request";
 
 export async function POST(request: NextRequest) {
   try {
-    const body: unknown = await request.json();
+    const parsedBody = await parseLoginBody(request);
+
+    if (!parsedBody.ok) {
+      return NextResponse.json(
+        { error: "A six-digit authenticator code is required." },
+        { status: parsedBody.status }
+      );
+    }
+
+    const body = parsedBody.body;
 
     if (
       typeof body !== "object" ||
