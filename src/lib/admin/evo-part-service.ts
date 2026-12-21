@@ -1,13 +1,24 @@
 import { prisma } from "../prisma";
 import { AdminDomainError } from "./errors";
-import { validateEvoPartCount, type EvoPartCategoryValue } from "./domain";
-import { requireNonEmptyString, requireUuid } from "./validation";
+import {
+  EVO_PART_CATEGORIES,
+  validateEvoPartCount,
+  type EvoPartCategoryValue,
+} from "./domain";
+import {
+  requireEnumValue,
+  requireNonEmptyString,
+  requireOptionalString,
+  requireUuid,
+  requireValidUrl,
+} from "./validation";
 
 export interface SaveEvoPartInput {
   id?: string | null;
   carId: string;
-  category: EvoPartCategoryValue;
+  category: unknown;
   name: string;
+  imageUrl?: unknown;
 }
 
 export interface EvoPartSummary {
@@ -15,7 +26,12 @@ export interface EvoPartSummary {
   carId: string;
   category: EvoPartCategoryValue;
   name: string;
+  imageUrl: string | null;
   isActive: boolean;
+}
+
+export interface EvoPartListItem extends EvoPartSummary {
+  configurationAssignmentCount: number;
 }
 
 /**
@@ -31,7 +47,22 @@ export async function saveEvoPart(
 ): Promise<EvoPartSummary> {
   const carId = requireUuid(input.carId, "Car");
   const name = requireNonEmptyString(input.name, "Evo Part name");
-  const category = input.category;
+  const category = requireEnumValue(
+    input.category,
+    EVO_PART_CATEGORIES,
+    "Evo Part category",
+  );
+  const imageUrlInput =
+    input.imageUrl === undefined
+      ? undefined
+      : requireOptionalString(input.imageUrl, "Evo Part image URL");
+  const imageUrl =
+    imageUrlInput == null
+      ? imageUrlInput
+      : requireValidUrl(imageUrlInput, "Evo Part image URL", [
+          "http:",
+          "https:",
+        ]);
 
   if (input.id) {
     const id = requireUuid(input.id, "Evo Part");
@@ -70,12 +101,17 @@ export async function saveEvoPart(
 
         return tx.evoPart.update({
           where: { id },
-          data: { name, category },
+          data: {
+            name,
+            category,
+            ...(imageUrl !== undefined ? { imageUrl } : {}),
+          },
           select: {
             id: true,
             carId: true,
             category: true,
             name: true,
+            imageUrl: true,
             isActive: true,
           },
         }) as Promise<EvoPartSummary>;
@@ -99,18 +135,52 @@ export async function saveEvoPart(
       validateEvoPartCount(currentCount);
 
       return tx.evoPart.create({
-        data: { carId, category, name },
+        data: { carId, category, name, imageUrl: imageUrl ?? null },
         select: {
           id: true,
           carId: true,
           category: true,
           name: true,
+          imageUrl: true,
           isActive: true,
         },
       }) as Promise<EvoPartSummary>;
     },
     { isolationLevel: "Serializable" },
   );
+}
+
+export async function listEvoPartsForCar(
+  carIdInput: string,
+): Promise<EvoPartListItem[]> {
+  const carId = requireUuid(carIdInput, "Car");
+  const car = await prisma.car.findUnique({
+    where: { id: carId },
+    select: { id: true },
+  });
+
+  if (!car) {
+    throw new AdminDomainError("NOT_FOUND", "Car was not found.");
+  }
+
+  const parts = await prisma.evoPart.findMany({
+    where: { carId },
+    orderBy: [{ category: "asc" }, { name: "asc" }],
+    select: {
+      id: true,
+      carId: true,
+      category: true,
+      name: true,
+      imageUrl: true,
+      isActive: true,
+      _count: { select: { configurationAssignments: true } },
+    },
+  });
+
+  return parts.map(({ _count, ...part }) => ({
+    ...part,
+    configurationAssignmentCount: _count.configurationAssignments,
+  }));
 }
 
 /**
@@ -158,6 +228,45 @@ export async function setEvoPartActive(
         data: { isActive },
         select: { id: true },
       });
+    },
+    { isolationLevel: "Serializable" },
+  );
+}
+
+export async function hardDeleteEvoPart(idInput: string): Promise<void> {
+  const id = requireUuid(idInput, "Evo Part");
+
+  await prisma.$transaction(
+    async (tx) => {
+      const part = await tx.evoPart.findUnique({
+        where: { id },
+        select: { id: true, isActive: true },
+      });
+
+      if (!part) {
+        throw new AdminDomainError("NOT_FOUND", "Evo Part was not found.");
+      }
+
+      if (part.isActive) {
+        throw new AdminDomainError(
+          "CONFLICT",
+          "Deactivate this Evo Part before deleting it.",
+        );
+      }
+
+      const assignment = await tx.configurationEvoPart.findFirst({
+        where: { evoPartId: id },
+        select: { id: true },
+      });
+
+      if (assignment) {
+        throw new AdminDomainError(
+          "DEPENDENCY",
+          "This Evo Part is assigned to a Configuration and cannot be deleted.",
+        );
+      }
+
+      await tx.evoPart.delete({ where: { id } });
     },
     { isolationLevel: "Serializable" },
   );

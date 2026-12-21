@@ -6,11 +6,20 @@ import {
   logoutAdmin,
   saveCar,
   setCarActive,
+  getEvoPartsForCar,
+  saveEvoPart,
+  setEvoPartActive,
+  hardDeleteEvoPart,
   saveMap,
   setMapActive,
   saveTrack,
   setTrackActive,
 } from "./actions";
+import {
+  EVO_PART_CATEGORIES,
+  type EvoPartCategoryValue,
+} from "@/lib/admin/domain";
+import type { EvoPartListItem } from "@/lib/admin/evo-part-service";
 import styles from "./admin.module.css";
 
 type CarItem = {
@@ -47,6 +56,18 @@ type CarForm = {
     imageUrl: string;
     maxStarLevel: number;
   };
+
+type EvoPartForm = {
+  category: EvoPartCategoryValue;
+  name: string;
+  imageUrl: string;
+};
+
+const EMPTY_EVO_PART_FORM: EvoPartForm = {
+  category: EVO_PART_CATEGORIES[0],
+  name: "",
+  imageUrl: "",
+};
 
   type TrackForm = {
     mapId: string;
@@ -103,6 +124,14 @@ export default function AdminDashboard({ cars, maps }: Props) {
   const [carFormOpen, setCarFormOpen] = useState(false);
   const [editingCar, setEditingCar] = useState<CarItem | null>(null);
   const [carForm, setCarForm] = useState<CarForm>(EMPTY_CAR_FORM);
+  const [selectedEvoCarId, setSelectedEvoCarId] = useState("");
+  const [evoParts, setEvoParts] = useState<EvoPartListItem[]>([]);
+  const [evoPartsLoading, setEvoPartsLoading] = useState(false);
+  const [evoPartFormOpen, setEvoPartFormOpen] = useState(false);
+  const [editingEvoPart, setEditingEvoPart] =
+    useState<EvoPartListItem | null>(null);
+  const [evoPartForm, setEvoPartForm] =
+    useState<EvoPartForm>(EMPTY_EVO_PART_FORM);
 
   // Map state
   const [mapSearch, setMapSearch] = useState("");
@@ -121,6 +150,8 @@ export default function AdminDashboard({ cars, maps }: Props) {
 
   const selectedMap =
     maps.find((map) => map.id === selectedMapId) ?? maps[0] ?? null;
+  const selectedEvoCar =
+    cars.find((car) => car.id === selectedEvoCarId) ?? null;
 
   const filteredCars = useMemo(() => {
     const normalizedSearch = carSearch.trim().toLowerCase();
@@ -262,6 +293,128 @@ export default function AdminDashboard({ cars, maps }: Props) {
         return;
       }
 
+      setMessage(result.message);
+      router.refresh();
+    });
+  }
+
+  async function refreshEvoParts(carId: string) {
+    setEvoPartsLoading(true);
+    try {
+      const result = await getEvoPartsForCar(carId);
+      if (!result.success) {
+        setError(result.message);
+        return;
+      }
+
+      setEvoParts(result.parts);
+    } catch {
+      setError("Unable to load Evo Parts for this Car. Please try again.");
+    } finally {
+      setEvoPartsLoading(false);
+    }
+  }
+
+  async function openEvoPartManager(car: CarItem) {
+    setSelectedEvoCarId(car.id);
+    setEvoParts([]);
+    setEvoPartFormOpen(false);
+    setEditingEvoPart(null);
+    setEvoPartForm(EMPTY_EVO_PART_FORM);
+    setMessage("");
+    setError("");
+    await refreshEvoParts(car.id);
+  }
+
+  function openCreateEvoPartForm() {
+    setEditingEvoPart(null);
+    setEvoPartForm(EMPTY_EVO_PART_FORM);
+    setError("");
+    setEvoPartFormOpen(true);
+  }
+
+  function openEditEvoPartForm(part: EvoPartListItem) {
+    setEditingEvoPart(part);
+    setEvoPartForm({
+      category: part.category,
+      name: part.name,
+      imageUrl: part.imageUrl ?? "",
+    });
+    setError("");
+    setEvoPartFormOpen(true);
+  }
+
+  function handleSaveEvoPart(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedEvoCar) return;
+
+    setMessage("");
+    setError("");
+    startTransition(async () => {
+      const result = await saveEvoPart({
+        id: editingEvoPart?.id ?? null,
+        carId: selectedEvoCar.id,
+        ...evoPartForm,
+      });
+
+      if (!result.success) {
+        setError(result.message);
+        return;
+      }
+
+      setMessage(result.message);
+      setEvoPartFormOpen(false);
+      setEditingEvoPart(null);
+      setEvoPartForm(EMPTY_EVO_PART_FORM);
+      await refreshEvoParts(selectedEvoCar.id);
+      router.refresh();
+    });
+  }
+
+  function handleEvoPartStatusChange(part: EvoPartListItem) {
+    const nextStatus = !part.isActive;
+    const confirmed = window.confirm(
+      nextStatus
+        ? `Restore "${part.name}"?`
+        : `Deactivate "${part.name}"? Active Configurations that use it must be updated or deactivated first.`,
+    );
+    if (!confirmed) return;
+
+    setMessage("");
+    setError("");
+    startTransition(async () => {
+      const result = await setEvoPartActive(part.id, nextStatus);
+      if (!result.success) {
+        setError(result.message);
+        return;
+      }
+
+      setEvoParts((current) =>
+        current.map((item) =>
+          item.id === part.id ? { ...item, isActive: nextStatus } : item,
+        ),
+      );
+      setMessage(result.message);
+      router.refresh();
+    });
+  }
+
+  function handleHardDeleteEvoPart(part: EvoPartListItem) {
+    const confirmed = window.confirm(
+      `Permanently delete "${part.name}"? This cannot be undone. The part must be inactive and have no Configuration assignments.`,
+    );
+    if (!confirmed) return;
+
+    setMessage("");
+    setError("");
+    startTransition(async () => {
+      const result = await hardDeleteEvoPart(part.id);
+      if (!result.success) {
+        setError(result.message);
+        return;
+      }
+
+      setEvoParts((current) => current.filter((item) => item.id !== part.id));
       setMessage(result.message);
       router.refresh();
     });
@@ -733,6 +886,17 @@ export default function AdminDashboard({ cars, maps }: Props) {
                             <button
                               className={styles.textButton}
                               type="button"
+                              onClick={() => openEvoPartManager(car)}
+                              disabled={isPending || evoPartsLoading}
+                              aria-pressed={selectedEvoCarId === car.id}
+                            >
+                              {selectedEvoCarId === car.id
+                                ? "Managing Evo Parts"
+                                : "Manage Evo Parts"}
+                            </button>
+                            <button
+                              className={styles.textButton}
+                              type="button"
                               onClick={() => openEditCarForm(car)}
                             >
                               Edit
@@ -768,6 +932,245 @@ export default function AdminDashboard({ cars, maps }: Props) {
                 Showing {filteredCars.length} of {cars.length} cars
               </p>
             </section>
+
+            {selectedEvoCar && (
+              <section className={styles.listPanel}>
+                <div className={styles.pageHeading}>
+                  <div>
+                    <p className={styles.eyebrow}>CAR EVO PARTS</p>
+                    <h2>
+                      {selectedEvoCar.brand} {selectedEvoCar.name}
+                    </h2>
+                    <p className={styles.subtitle}>
+                      Manage this Car&apos;s Evo Parts. Evo Weight is selected
+                      separately on each Configuration.
+                    </p>
+                  </div>
+                  <button
+                    className={styles.primaryButton}
+                    type="button"
+                    onClick={openCreateEvoPartForm}
+                    disabled={
+                      isPending || evoPartsLoading || evoParts.length >= 24
+                    }
+                  >
+                    + Add Evo Part
+                  </button>
+                </div>
+
+                {evoPartsLoading && (
+                  <p className={styles.listFooter}>Loading Evo Parts...</p>
+                )}
+
+                {evoPartFormOpen && (
+                  <section className={styles.formPanel}>
+                    <div className={styles.formHeading}>
+                      <div>
+                        <p className={styles.eyebrow}>
+                          {editingEvoPart
+                            ? "UPDATE EVO PART"
+                            : "NEW EVO PART"}
+                        </p>
+                        <h3>
+                          {editingEvoPart ? "Edit Evo Part" : "Create Evo Part"}
+                        </h3>
+                      </div>
+                    </div>
+
+                    <form
+                      onSubmit={handleSaveEvoPart}
+                      className={styles.carForm}
+                    >
+                      <div className={styles.formGrid}>
+                        <label className={styles.field}>
+                          <span>Name</span>
+                          <input
+                            type="text"
+                            value={evoPartForm.name}
+                            onChange={(event) =>
+                              setEvoPartForm((current) => ({
+                                ...current,
+                                name: event.target.value,
+                              }))
+                            }
+                            required
+                          />
+                        </label>
+
+                        <label className={styles.field}>
+                          <span>Type</span>
+                          <select
+                            value={evoPartForm.category}
+                            onChange={(event) =>
+                              setEvoPartForm((current) => ({
+                                ...current,
+                                category: event.target
+                                  .value as EvoPartCategoryValue,
+                              }))
+                            }
+                          >
+                            {EVO_PART_CATEGORIES.map((category) => (
+                              <option key={category} value={category}>
+                                {category.replaceAll("_", " ")}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+
+                      <label className={styles.field}>
+                        <span>Image URL</span>
+                        <input
+                          type="url"
+                          value={evoPartForm.imageUrl}
+                          onChange={(event) =>
+                            setEvoPartForm((current) => ({
+                              ...current,
+                              imageUrl: event.target.value,
+                            }))
+                          }
+                          placeholder="https://..."
+                        />
+                      </label>
+
+                      <div className={styles.formActions}>
+                        <button
+                          className={styles.secondaryButton}
+                          type="button"
+                          onClick={() => {
+                            setEvoPartFormOpen(false);
+                            setEditingEvoPart(null);
+                            setEvoPartForm(EMPTY_EVO_PART_FORM);
+                          }}
+                          disabled={isPending}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          className={styles.primaryButton}
+                          type="submit"
+                          disabled={isPending || evoPartsLoading}
+                        >
+                          {isPending
+                            ? "Saving..."
+                            : editingEvoPart
+                              ? "Save Changes"
+                              : "Create Evo Part"}
+                        </button>
+                      </div>
+                    </form>
+                  </section>
+                )}
+
+                <div className={styles.tableWrapper}>
+                  <table className={styles.table}>
+                    <thead>
+                      <tr>
+                        <th>Type</th>
+                        <th>Name</th>
+                        <th>Image</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {evoParts.map((part) => (
+                        <tr key={part.id}>
+                          <td>{part.category.replaceAll("_", " ")}</td>
+                          <td>{part.name}</td>
+                          <td>
+                            {part.imageUrl ? (
+                              <a
+                                href={part.imageUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                View image
+                              </a>
+                            ) : (
+                              "No image"
+                            )}
+                          </td>
+                          <td>
+                            <span
+                              className={
+                                part.isActive
+                                  ? styles.activeStatus
+                                  : styles.inactiveStatus
+                              }
+                            >
+                              {part.isActive ? "Active" : "Inactive"}
+                            </span>
+                          </td>
+                          <td>
+                            <div className={styles.rowActions}>
+                              <button
+                                className={styles.textButton}
+                                type="button"
+                                onClick={() => openEditEvoPartForm(part)}
+                                disabled={isPending}
+                              >
+                                Edit
+                              </button>
+                              <button
+                                className={
+                                  part.isActive
+                                    ? styles.dangerButton
+                                    : styles.restoreButton
+                                }
+                                type="button"
+                                onClick={() =>
+                                  handleEvoPartStatusChange(part)
+                                }
+                                disabled={isPending}
+                              >
+                                {part.isActive ? "Deactivate" : "Restore"}
+                              </button>
+                              {!part.isActive &&
+                                part.configurationAssignmentCount === 0 && (
+                                  <button
+                                    className={styles.dangerButton}
+                                    type="button"
+                                    onClick={() =>
+                                      handleHardDeleteEvoPart(part)
+                                    }
+                                    disabled={isPending}
+                                  >
+                                    Delete permanently
+                                  </button>
+                                )}
+                              {!part.isActive &&
+                                part.configurationAssignmentCount > 0 && (
+                                  <span>
+                                    Assigned to{" "}
+                                    {part.configurationAssignmentCount}{" "}
+                                    Configuration
+                                    {part.configurationAssignmentCount === 1
+                                      ? ""
+                                      : "s"}
+                                  </span>
+                                )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                      {!evoPartsLoading && evoParts.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className={styles.emptyState}>
+                            No Evo Parts for this Car yet.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                <p className={styles.listFooter}>
+                  {evoParts.length} of 24 Evo Parts
+                  {evoParts.length >= 24 && " — maximum reached"}
+                </p>
+              </section>
+            )}
           </>
         )}
 

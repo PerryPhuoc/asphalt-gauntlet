@@ -20,6 +20,18 @@ import {
   deactivateConfiguration,
   reactivateConfiguration,
 } from "@/lib/admin/configuration-service";
+import {
+  hardDeleteEvoPart as hardDeleteEvoPartService,
+  listEvoPartsForCar,
+  saveEvoPart as saveEvoPartService,
+  setEvoPartActive as setEvoPartActiveService,
+  type EvoPartListItem,
+} from "@/lib/admin/evo-part-service";
+import {
+  EVO_PART_CATEGORIES,
+  type EvoPartCategoryValue,
+} from "@/lib/admin/domain";
+import { isAdminDomainError } from "@/lib/admin/errors";
 
 const CAR_CLASSES = ["D", "C", "B", "A", "S"] as const;
 type CarClassValue = (typeof CAR_CLASSES)[number];
@@ -47,9 +59,21 @@ type SaveTrackInput = {
   imageUrl: string;
 };
 
+type SaveEvoPartInput = {
+  id: string | null;
+  carId: string;
+  category: string;
+  name: string;
+  imageUrl: string;
+};
+
 type ActionResult = {
   success: boolean;
   message: string;
+};
+
+type EvoPartListActionResult = ActionResult & {
+  parts: EvoPartListItem[];
 };
 
 function validateImageUrl(value: string): string | null {
@@ -149,6 +173,40 @@ function validateTrack(input: SaveTrackInput): string | null {
   return validateImageUrl(input.imageUrl);
 }
 
+function validateEvoPart(input: SaveEvoPartInput): string | null {
+  if (!input || typeof input !== "object") {
+    return "Invalid Evo Part details.";
+  }
+
+  if (
+    input.id !== null &&
+    (typeof input.id !== "string" || !input.id.trim())
+  ) {
+    return "Invalid Evo Part ID.";
+  }
+
+  if (typeof input.carId !== "string" || !input.carId.trim()) {
+    return "Please select a Car.";
+  }
+
+  if (typeof input.name !== "string" || !input.name.trim()) {
+    return "Evo Part name is required.";
+  }
+
+  if (
+    typeof input.category !== "string" ||
+    !EVO_PART_CATEGORIES.includes(input.category as EvoPartCategoryValue)
+  ) {
+    return "Please select a valid Evo Part category.";
+  }
+
+  if (typeof input.imageUrl !== "string") {
+    return "Evo Part image URL must be text.";
+  }
+
+  return validateImageUrl(input.imageUrl);
+}
+
 export async function saveCar(
     input: SaveCarInput,
   ): Promise<ActionResult> {
@@ -205,6 +263,136 @@ export async function saveCar(
       };
     }
   }
+
+export async function getEvoPartsForCar(
+  carId: string,
+): Promise<EvoPartListActionResult> {
+  if (!(await verifyAdminSession())) {
+    return {
+      success: false,
+      message: "Your Admin session has expired.",
+      parts: [],
+    };
+  }
+
+  try {
+    const parts = await listEvoPartsForCar(carId);
+    return { success: true, message: "", parts };
+  } catch (error) {
+    if (isAdminDomainError(error)) {
+      return { success: false, message: error.message, parts: [] };
+    }
+
+    console.error("Failed to load Evo Parts:", error);
+    return {
+      success: false,
+      message: "Unable to load Evo Parts for this Car. Please try again.",
+      parts: [],
+    };
+  }
+}
+
+export async function saveEvoPart(
+  input: SaveEvoPartInput,
+): Promise<ActionResult> {
+  if (!(await verifyAdminSession())) {
+    return { success: false, message: "Your Admin session has expired." };
+  }
+
+  const validationError = validateEvoPart(input);
+  if (validationError) {
+    return { success: false, message: validationError };
+  }
+
+  try {
+    await saveEvoPartService({
+      ...input,
+      category: input.category as EvoPartCategoryValue,
+    });
+
+    revalidatePath("/admin");
+    revalidatePath("/");
+
+    return {
+      success: true,
+      message: input.id
+        ? "Evo Part updated successfully."
+        : "Evo Part created successfully.",
+    };
+  } catch (error) {
+    if (isAdminDomainError(error)) {
+      return { success: false, message: error.message };
+    }
+
+    console.error("Failed to save Evo Part:", error);
+    return {
+      success: false,
+      message: "Unable to save this Evo Part. Please try again.",
+    };
+  }
+}
+
+export async function setEvoPartActive(
+  id: string,
+  isActive: boolean,
+): Promise<ActionResult> {
+  if (!(await verifyAdminSession())) {
+    return { success: false, message: "Your Admin session has expired." };
+  }
+
+  if (typeof isActive !== "boolean") {
+    return { success: false, message: "Invalid Evo Part status." };
+  }
+
+  try {
+    await setEvoPartActiveService(id, isActive);
+
+    revalidatePath("/admin");
+    revalidatePath("/");
+
+    return {
+      success: true,
+      message: isActive
+        ? "Evo Part restored successfully."
+        : "Evo Part deactivated successfully.",
+    };
+  } catch (error) {
+    if (isAdminDomainError(error)) {
+      return { success: false, message: error.message };
+    }
+
+    console.error("Failed to update Evo Part status:", error);
+    return {
+      success: false,
+      message: "Unable to update this Evo Part. Please try again.",
+    };
+  }
+}
+
+export async function hardDeleteEvoPart(id: string): Promise<ActionResult> {
+  if (!(await verifyAdminSession())) {
+    return { success: false, message: "Your Admin session has expired." };
+  }
+
+  try {
+    await hardDeleteEvoPartService(id);
+
+    revalidatePath("/admin");
+    revalidatePath("/");
+
+    return { success: true, message: "Evo Part deleted permanently." };
+  } catch (error) {
+    if (isAdminDomainError(error)) {
+      return { success: false, message: error.message };
+    }
+
+    console.error("Failed to delete Evo Part:", error);
+    return {
+      success: false,
+      message: "Unable to delete this Evo Part. Please try again.",
+    };
+  }
+}
 
 export async function setCarActive(
   id: string,
