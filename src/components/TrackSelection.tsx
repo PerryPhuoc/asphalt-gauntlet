@@ -480,7 +480,10 @@ function ResultRow({
           [assignment.tiePackage.id]: member.recordId,
         },
       });
-      return attempted.visitorSelections[assignment.tiePackage.id] === member.recordId;
+      return (
+        attempted.visitorSelections[assignment.tiePackage.id] === member.recordId &&
+        attempted.hasFeasibleCompletion
+      );
     });
   }
 
