@@ -13,8 +13,14 @@ export type TiePackageReconciliationPlan =
   | {
       kind: "upsert";
       memberRecordIds: string[];
-      defaultRecordId: string | null;
-      needsDefault: boolean;
+      defaultRecordId: string;
+      needsDefault: false;
+    }
+  | {
+      kind: "upsert";
+      memberRecordIds: string[];
+      defaultRecordId: null;
+      needsDefault: true;
     };
 
 export function getTiePackageReconciliationPlan(
@@ -25,18 +31,24 @@ export function getTiePackageReconciliationPlan(
     return { kind: "delete" };
   }
 
-  const preserveDefault =
+  if (
     existingPackage?.needsDefault === false &&
     existingPackage.defaultRecordId !== null &&
-    eligibleMemberIds.includes(existingPackage.defaultRecordId);
+    eligibleMemberIds.includes(existingPackage.defaultRecordId)
+  ) {
+    return {
+      kind: "upsert",
+      memberRecordIds: eligibleMemberIds,
+      defaultRecordId: existingPackage.defaultRecordId,
+      needsDefault: false,
+    };
+  }
 
   return {
     kind: "upsert",
     memberRecordIds: eligibleMemberIds,
-    defaultRecordId: preserveDefault
-      ? existingPackage.defaultRecordId
-      : null,
-    needsDefault: !preserveDefault,
+    defaultRecordId: null,
+    needsDefault: true,
   };
 }
 
@@ -47,7 +59,7 @@ export function deduplicateTiePackageIdentities<
 
   for (const identity of identities) {
     uniqueIdentities.set(
-      `${identity.trackId}:${identity.bestTimeMs}`,
+      JSON.stringify([identity.trackId, identity.bestTimeMs]),
       identity,
     );
   }
