@@ -1,0 +1,884 @@
+"use client";
+
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ChangeEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+} from "react";
+import type {
+  CarClass,
+  EvoPartCategory,
+  EvoWeight,
+  MapSummary,
+  TrackSummary,
+} from "@/lib/domain";
+import {
+  applyAvailability,
+  DEFAULT_AVAILABILITY_SETTINGS,
+  getAvailabilitySnapshot,
+  getServerAvailabilitySnapshot,
+  normalizeAvailabilitySettings,
+  subscribeAvailabilitySettings,
+  writeAvailabilitySettings,
+  type AvailabilityCandidate,
+  type AvailabilitySettings,
+} from "@/lib/availability";
+import type { PublicOptimizerCandidate } from "@/lib/public-data";
+import {
+  optimizeLineups,
+  type OptimizerAssignment,
+  type OptimizerLineup,
+  type OptimizerOutput,
+} from "@/lib/optimizer";
+import {
+  EMPTY_TIME_SEGMENTS,
+  formatTimeMs,
+  parseVisitorTarget,
+  type TimeSegments,
+} from "@/lib/time";
+import { resolveTiePackageSelections } from "@/lib/tie-package-selection";
+import styles from "@/app/page.module.css";
+import availabilityStyles from "./Availability.module.css";
+
+type Props = {
+  maps: MapSummary[];
+  tracks: TrackSummary[];
+  candidates: PublicOptimizerCandidate[];
+};
+
+type TrackSlot = {
+  trackId: string | null;
+  time: TimeSegments;
+  hasTypedInput: boolean;
+};
+
+type SelectedMemberState = Record<string, string>;
+
+const SLOT_COUNT = 5;
+const EVO_SLOT_ORDER: EvoPartCategory[] = [
+  "ENGINE",
+  "DRIVETRAIN",
+  "NITRO_SYSTEM",
+  "NITRO_GAIN_KIT",
+  "SPECIAL_PACK",
+];
+const CLASS_LABELS: Record<CarClass, string> = {
+  D: "CLASS D",
+  C: "CLASS C",
+  B: "CLASS B",
+  A: "CLASS A",
+  S: "CLASS S",
+};
+const WEIGHT_LABELS: Record<EvoWeight, string> = {
+  LIGHT: "LIGHT",
+  NEUTRAL: "NEUTRAL",
+  HEAVY: "HEAVY",
+  OVERLOAD: "OVERLOAD",
+};
+
+function getProgressionLabel(candidate: PublicOptimizerCandidate): string {
+  const configuration = candidate.configuration;
+  const fixed = configuration.fixedProgression === "STAR"
+    ? `${configuration.starLevel ?? 1}★`
+    : configuration.fixedProgression;
+  if (configuration.nonFixedProgression === "EVO") return `${fixed} · EVO`;
+  if (configuration.nonFixedProgression === "OC") return `${fixed} · OC`;
+  return fixed;
+}
+
+function emptySlots(): TrackSlot[] {
+  return Array.from({ length: SLOT_COUNT }, () => ({
+    trackId: null,
+    time: { ...EMPTY_TIME_SEGMENTS },
+    hasTypedInput: false,
+  }));
+}
+
+function getTrackTitle(track: TrackSummary | undefined): string {
+  return track ? track.name : "SELECT TRACK";
+}
+
+function getTieKey(lineupIdentity: string, packageId: string): string {
+  return JSON.stringify([lineupIdentity, packageId]);
+}
+
+function getConfigurationStatus(candidate: PublicOptimizerCandidate): string {
+  const configuration = candidate.configuration;
+  if (configuration.nonFixedProgression === "EVO") return "EVO";
+  if (configuration.fixedProgression === "STOCK") return "STOCK";
+  if (configuration.fixedProgression === "STAR") {
+    return `${configuration.starLevel ?? 1}★`;
+  }
+  return "MAX";
+}
+
+function TimeInput({
+  value,
+  onChange,
+  slotNumber,
+}: {
+  value: TrackSlot;
+  onChange: (time: TimeSegments, hasTypedInput: boolean) => void;
+  slotNumber: number;
+}) {
+  const minutesRef = useRef<HTMLInputElement>(null);
+  const secondsRef = useRef<HTMLInputElement>(null);
+  const millisecondsRef = useRef<HTMLInputElement>(null);
+
+  function update(segment: keyof TimeSegments, rawValue: string) {
+    const nextValue = rawValue.replace(/\D/g, "").slice(
+      0,
+      segment === "minutes" ? 1 : segment === "seconds" ? 2 : 3,
+    );
+    const next = { ...value.time, [segment]: nextValue };
+    onChange(next, true);
+
+    if (segment === "minutes" && nextValue.length === 1) {
+      secondsRef.current?.focus();
+    } else if (segment === "seconds" && nextValue.length === 2) {
+      millisecondsRef.current?.focus();
+    }
+  }
+
+  function handleKeyDown(
+    event: KeyboardEvent<HTMLInputElement>,
+    segment: keyof TimeSegments,
+  ) {
+    if (event.key !== "Backspace") return;
+    if (value.time[segment] !== "") return;
+    if (segment === "milliseconds") secondsRef.current?.focus();
+    if (segment === "seconds") minutesRef.current?.focus();
+  }
+
+  function handleChange(
+    event: ChangeEvent<HTMLInputElement>,
+    segment: keyof TimeSegments,
+  ) {
+    update(segment, event.target.value);
+  }
+
+  return (
+    <div className={styles.timeInput} aria-label={`Target time for track slot ${slotNumber}`}>
+      <input
+        ref={minutesRef}
+        aria-label="Minutes"
+        inputMode="numeric"
+        maxLength={1}
+        placeholder="M"
+        value={value.time.minutes}
+        onChange={(event: ChangeEvent<HTMLInputElement>) => handleChange(event, "minutes")}
+        onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => handleKeyDown(event, "minutes")}
+      />
+      <span>:</span>
+      <input
+        ref={secondsRef}
+        aria-label="Seconds"
+        inputMode="numeric"
+        maxLength={2}
+        placeholder="SS"
+        value={value.time.seconds}
+        onChange={(event: ChangeEvent<HTMLInputElement>) => handleChange(event, "seconds")}
+        onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => handleKeyDown(event, "seconds")}
+      />
+      <span>.</span>
+      <input
+        ref={millisecondsRef}
+        aria-label="Milliseconds"
+        inputMode="numeric"
+        maxLength={3}
+        placeholder="mmm"
+        value={value.time.milliseconds}
+        onChange={(event: ChangeEvent<HTMLInputElement>) => handleChange(event, "milliseconds")}
+        onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => handleKeyDown(event, "milliseconds")}
+      />
+    </div>
+  );
+}
+
+function TrackPicker({
+  maps,
+  tracks,
+  selectedTrackIds,
+  onSelect,
+  onClose,
+}: {
+  maps: MapSummary[];
+  tracks: TrackSummary[];
+  selectedTrackIds: string[];
+  onSelect: (trackId: string) => void;
+  onClose: () => void;
+}) {
+  const [search, setSearch] = useState("");
+  const normalizedSearch = search.trim().toLocaleLowerCase();
+  const filteredGroups = maps
+    .map((map) => {
+      const mapTracks = tracks.filter((track) => track.mapId === map.id);
+      const mapMatches = map.name.toLocaleLowerCase().includes(normalizedSearch);
+      const matchingTracks = normalizedSearch && !mapMatches
+        ? mapTracks.filter((track) => track.name.toLocaleLowerCase().includes(normalizedSearch))
+        : mapTracks;
+      return { map, tracks: matchingTracks, visible: !normalizedSearch || mapMatches || matchingTracks.length > 0 };
+    })
+    .filter((group) => group.visible && group.tracks.length > 0);
+
+  useEffect(() => {
+    function handleEscape(event: globalThis.KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [onClose]);
+
+  return (
+    <div className={styles.modalBackdrop} role="presentation" onMouseDown={(event: MouseEvent<HTMLDivElement>) => {
+      if (event.target === event.currentTarget) onClose();
+    }}>
+      <section className={styles.pickerModal} role="dialog" aria-modal="true" aria-labelledby="track-picker-title">
+        <div className={styles.modalHeader}>
+          <div>
+            <p className={styles.eyebrow}>TRACK DATABASE</p>
+            <h2 id="track-picker-title">SELECT A TRACK</h2>
+          </div>
+          <button className={styles.closeButton} type="button" onClick={onClose} aria-label="Close track picker">×</button>
+        </div>
+        <input
+          className={styles.searchInput}
+          autoFocus
+          placeholder="Search maps or tracks..."
+          value={search}
+          onChange={(event: ChangeEvent<HTMLInputElement>) => setSearch(event.target.value)}
+        />
+        <div className={styles.pickerScroll}>
+          {filteredGroups.map(({ map, tracks: mapTracks }) => (
+            <div className={styles.mapGroup} key={map.id}>
+              <div className={styles.mapGroupIdentity}>
+                {map.logoUrl || map.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={map.logoUrl ?? map.imageUrl ?? ""} alt="" />
+                ) : <span className={styles.mapInitial}>{map.name.slice(0, 2).toUpperCase()}</span>}
+                <strong>{map.name}</strong>
+              </div>
+              <div className={styles.mapTrackGrid}>
+                {mapTracks.map((track) => {
+                  const disabled = selectedTrackIds.includes(track.id);
+                  return (
+                    <button
+                      key={track.id}
+                      type="button"
+                      className={styles.pickerTrack}
+                      disabled={disabled}
+                      onClick={() => onSelect(track.id)}
+                    >
+                      <span>{track.name}</span>
+                      {disabled && <small>ALREADY SELECTED</small>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+          {filteredGroups.length === 0 && <p className={styles.emptyPicker}>No maps or tracks match that search.</p>}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function CarCard({
+  candidate,
+  isDefault,
+  onDisable,
+  compact = false,
+  className,
+}: {
+  candidate: PublicOptimizerCandidate;
+  isDefault: boolean;
+  onDisable?: (carId: string) => void;
+  compact?: boolean;
+  className?: string;
+}) {
+  const { configuration } = candidate;
+  const { car } = configuration;
+  const isGold = configuration.fixedProgression === "GOLD";
+  const currentStars = configuration.fixedProgression === "STOCK"
+    ? 0
+    : configuration.fixedProgression === "STAR"
+      ? configuration.starLevel ?? 1
+      : car.maxStarLevel;
+  const assignments = new Map(configuration.evoAssignments.map((item) => [item.slot, item]));
+  const isEvo = configuration.nonFixedProgression === "EVO";
+  const isOverclock = configuration.nonFixedProgression === "OC";
+  const status = getConfigurationStatus(candidate);
+  const statusDetail = isEvo && configuration.evoWeight
+    ? WEIGHT_LABELS[configuration.evoWeight]
+    : null;
+
+  return (
+    <article className={`${styles.carCard} ${isGold ? styles.goldCard : ""} ${className ?? ""}`}>
+      <div className={styles.carTopRow}>
+        <span className={styles.carClass}>{CLASS_LABELS[car.class]}</span>
+        <div className={styles.starCells}>
+          {Array.from({ length: Math.min(car.maxStarLevel, 6) }, (_, index) => (
+            <span
+              key={index}
+              className={`${styles.starCell} ${!isGold && index < currentStars ? styles.starFilled : ""} ${isGold ? styles.starGoldLocked : ""}`}
+            >{!isGold && index < currentStars ? "★" : ""}</span>
+          ))}
+        </div>
+        <span className={styles.carTopSpacer} />
+      </div>
+      <div className={styles.carArtworkRow}>
+        <div className={styles.carArtwork}>
+          {car.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={car.imageUrl} alt={`${car.brand} ${car.name}`} />
+          ) : <span>{`${car.brand} ${car.name}`.slice(0, 2).toUpperCase()}</span>}
+        </div>
+        <div className={styles.evoColumn}>
+          {isEvo && EVO_SLOT_ORDER.map((category) => {
+            const assignment = assignments.get(category);
+            return (
+              <div className={styles.evoCell} key={category} title={assignment?.part.name ?? category.replaceAll("_", " ")}>
+                {assignment?.part.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={assignment.part.imageUrl} alt={assignment.part.name} />
+                ) : assignment ? <span>{assignment.part.name.slice(0, 2).toUpperCase()}</span> : null}
+                {assignment?.isKeyPart && <b className={styles.keyPartMarker}>◆</b>}
+              </div>
+            );
+          })}
+          {isOverclock && <div className={styles.overclockCell}><span>OVERCLOCK</span></div>}
+        </div>
+      </div>
+      <div className={styles.carNameRow}>
+        <div className={styles.carIdentity}>
+          <small>{car.brand}</small>
+          <strong>{car.name}</strong>
+        </div>
+        <div className={styles.carStatus}>
+          <strong>{status}</strong>
+          {statusDetail && <small>{statusDetail}</small>}
+          {onDisable && <button className={styles.disableCarButton} type="button" onClick={() => onDisable(car.id)}>DISABLE</button>}
+        </div>
+      </div>
+      {!compact && (
+        <>
+          <div className={`${styles.carTimeRow} ${styles.bestTimeRow}`}><span>BEST</span><strong>{formatTimeMs(candidate.bestTimeMs)}</strong></div>
+          <div className={`${styles.carTimeRow} ${styles.averageTimeRow}`}><span>AVERAGE</span><strong>{candidate.averageTimeMs != null ? formatTimeMs(candidate.averageTimeMs) : "—"}</strong></div>
+          {candidate.youtubeUrl && <a className={styles.youtubeButton} href={candidate.youtubeUrl} target="_blank" rel="noreferrer">▶ YOUTUBE</a>}
+          {isDefault && <span className={styles.defaultBadge}>DEFAULT</span>}
+        </>
+      )}
+    </article>
+  );
+}
+
+function ResultRow({
+  lineup,
+  selectedMembers,
+  candidateById,
+  onSelectTieMember,
+  onDisableCar,
+}: {
+  lineup: OptimizerLineup;
+  selectedMembers: SelectedMemberState;
+  candidateById: Map<string, PublicOptimizerCandidate>;
+  onSelectTieMember: (key: string, recordId: string) => void;
+  onDisableCar: (carId: string) => void;
+}) {
+  const normalCarIds = lineup.assignments.flatMap((assignment) =>
+    assignment.kind === "record" ? [assignment.candidate.carId] : [],
+  );
+  const packageAssignments = lineup.assignments.filter(
+    (assignment) => assignment.kind === "tie-package",
+  );
+  const packages = packageAssignments.map((assignment) => ({
+    packageId: assignment.tiePackage.id,
+    defaultRecordId: assignment.tiePackage.defaultRecordId,
+    members: assignment.members.map((member) => ({
+      recordId: member.recordId,
+      carId: member.carId,
+      isRecordActive: member.isRecordActive,
+      isConfigurationActive: member.isConfigurationActive,
+      isCarActive: member.isCarActive,
+      isAvailable: member.isAvailable,
+    })),
+  }));
+  const storedSelections = Object.fromEntries(
+    packageAssignments.flatMap((assignment) => {
+      const selectedRecordId = selectedMembers[
+        getTieKey(lineup.identity, assignment.tiePackage.id)
+      ];
+      return selectedRecordId
+        ? [[assignment.tiePackage.id, selectedRecordId]]
+        : [];
+    }),
+  );
+  const resolutionInput = { normalCarIds, packages, selections: storedSelections };
+  const resolution = resolveTiePackageSelections(resolutionInput);
+
+  function getValidOptions(
+    assignment: Extract<OptimizerAssignment, { kind: "tie-package" }>,
+  ) {
+    return assignment.members.filter((member) => {
+      const attempted = resolveTiePackageSelections({
+        ...resolutionInput,
+        selections: {
+          ...storedSelections,
+          [assignment.tiePackage.id]: member.recordId,
+        },
+      });
+      return (
+        attempted.selections[assignment.tiePackage.id] === member.recordId &&
+        attempted.hasFeasibleCompletion
+      );
+    });
+  }
+
+  return (
+    <section className={styles.resultRow}>
+      <div className={styles.rankLabel}><span>RANK</span><strong>#{lineup.rank}</strong></div>
+      <div className={styles.lineupCards}>
+        {lineup.assignments.map((assignment) => {
+          if (assignment.kind === "record") {
+            const candidate = candidateById.get(assignment.candidate.recordId);
+            if (!candidate) return null;
+            return (
+              <div className={styles.resultCarWrap} key={assignment.candidate.recordId}>
+                <CarCard candidate={candidate} isDefault={false} onDisable={onDisableCar} />
+              </div>
+            );
+          }
+
+          const packageId = assignment.tiePackage.id;
+          const tieKey = getTieKey(lineup.identity, packageId);
+          const currentId = resolution.selections[packageId] ?? "";
+          const candidate = currentId ? candidateById.get(currentId) : undefined;
+          const options = getValidOptions(assignment);
+          const isDefault = Boolean(
+            candidate && assignment.tiePackage.defaultRecordId === candidate.recordId,
+          );
+          return (
+            <div className={styles.resultCarWrap} key={assignment.tiePackage.id}>
+              {candidate && (
+                <CarCard candidate={candidate} isDefault={isDefault} onDisable={onDisableCar} />
+              )}
+              <label className={styles.tieSelector}>
+                <span>{candidate ? "OTHER TIED CARS" : "CHOOSE AN AVAILABLE TIED CAR"}</span>
+                <select
+                  value={currentId}
+                  onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                    onSelectTieMember(tieKey, event.target.value)
+                  }
+                  aria-label="Choose another car with the same recorded time"
+                >
+                  {!candidate && <option value="">CHOOSE A CAR</option>}
+                  {options.map((member) => (
+                    <option key={member.recordId} value={member.recordId}>
+                      {member.carName}
+                      {member.recordId === assignment.tiePackage.defaultRecordId ? " · DEFAULT" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+export default function TrackSelection({ maps, tracks, candidates }: Props) {
+  const [slots, setSlots] = useState<TrackSlot[]>(emptySlots);
+  const [pickerSlot, setPickerSlot] = useState<number | null>(null);
+  const availabilitySnapshot = useSyncExternalStore(
+    subscribeAvailabilitySettings,
+    getAvailabilitySnapshot,
+    getServerAvailabilitySnapshot,
+  );
+  const availabilityLoaded = availabilitySnapshot !== null;
+  const availability = useMemo(() => {
+    if (availabilitySnapshot === null) return DEFAULT_AVAILABILITY_SETTINGS;
+
+    try {
+      return normalizeAvailabilitySettings(JSON.parse(availabilitySnapshot));
+    } catch {
+      return DEFAULT_AVAILABILITY_SETTINGS;
+    }
+  }, [availabilitySnapshot]);
+  const [showAvailability, setShowAvailability] = useState(false);
+  const [showFixedProgressions, setShowFixedProgressions] = useState(true);
+  const [showNonFixedProgressions, setShowNonFixedProgressions] = useState(true);
+  const [selectedMembers, setSelectedMembers] = useState<SelectedMemberState>({});
+  const [resultHeight, setResultHeight] = useState<number | null>(null);
+  const firstResultRef = useRef<HTMLDivElement>(null);
+
+  const trackById = useMemo(() => new Map(tracks.map((track) => [track.id, track])), [tracks]);
+  const availableCandidates = useMemo(() => {
+    if (!availabilityLoaded) return [];
+    return applyAvailability(
+      candidates as (PublicOptimizerCandidate & AvailabilityCandidate)[],
+      availability,
+    ) as PublicOptimizerCandidate[];
+  }, [availability, availabilityLoaded, candidates]);
+
+  const availabilityCars = useMemo(() => {
+    const cars = new Map<string, {
+      car: PublicOptimizerCandidate["configuration"]["car"];
+      configurations: PublicOptimizerCandidate[];
+    }>();
+    for (const candidate of candidates) {
+      const car = candidate.configuration.car;
+      const existing = cars.get(car.id);
+      if (existing) {
+        if (!existing.configurations.some((item) => item.configuration.id === candidate.configuration.id)) {
+          existing.configurations.push(candidate);
+        }
+      } else {
+        cars.set(car.id, { car, configurations: [candidate] });
+      }
+    }
+    return [...cars.values()].sort((a, b) =>
+      a.car.class.localeCompare(b.car.class) || a.car.maxStarLevel - b.car.maxStarLevel ||
+      a.car.brand.localeCompare(b.car.brand) || a.car.name.localeCompare(b.car.name),
+    );
+  }, [candidates]);
+
+  const candidateById = useMemo(
+    () => new Map(availableCandidates.map((candidate) => [candidate.recordId, candidate])),
+    [availableCandidates],
+  );
+
+  const selectedTrackIds = slots.flatMap((slot) => slot.trackId ? [slot.trackId] : []);
+  const allTracksSelected = slots.every((slot) => slot.trackId !== null);
+  const targetTimes = useMemo(() => slots.map((slot) => {
+    try {
+      return parseVisitorTarget(slot.time, slot.hasTypedInput);
+    } catch {
+      return null;
+    }
+  }), [slots]);
+  const activeTargetCount = targetTimes.filter((time) => time !== null).length;
+
+  const optimizerOutput: OptimizerOutput | null = useMemo(() => {
+    if (!allTracksSelected || activeTargetCount === 0) return null;
+    return optimizeLineups({
+      tracks: slots.map((slot, index) => ({
+        trackId: slot.trackId as string,
+        targetTimeMs: targetTimes[index],
+      })),
+      candidates: availableCandidates,
+    });
+  }, [activeTargetCount, allTracksSelected, availableCandidates, slots, targetTimes]);
+
+  const lineups = optimizerOutput?.lineups ?? [];
+
+  useEffect(() => {
+    const element = firstResultRef.current;
+    if (!element || lineups.length === 0) {
+      setResultHeight(null);
+      return;
+    }
+    const updateHeight = () => {
+      const rowHeight = element.getBoundingClientRect().height;
+      if (rowHeight <= 0) return;
+      const visibleRows = Math.min(lineups.length, 3);
+      setResultHeight(Math.ceil(rowHeight * visibleRows + 14 * (visibleRows - 1)));
+    };
+    updateHeight();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [lineups.length, optimizerOutput]);
+
+  function updateSlotTime(index: number, time: TimeSegments, hasTypedInput: boolean) {
+    setSlots((current) => current.map((slot, slotIndex) =>
+      slotIndex === index ? { ...slot, time, hasTypedInput } : slot,
+    ));
+  }
+
+  function chooseTrack(trackId: string) {
+    if (pickerSlot === null) return;
+    setSlots((current) => current.map((slot, index) =>
+      index === pickerSlot ? { ...slot, trackId } : slot,
+    ));
+    setPickerSlot(null);
+  }
+
+  function clearTrack(index: number) {
+    setSlots((current) => current.map((slot, slotIndex) =>
+      slotIndex === index ? { ...slot, trackId: null, time: { ...EMPTY_TIME_SEGMENTS }, hasTypedInput: false } : slot,
+    ));
+  }
+
+  function saveAvailability(next: AvailabilitySettings) {
+    writeAvailabilitySettings(next);
+  }
+
+  function disableCar(carId: string) {
+    saveAvailability({
+      ...availability,
+      disabledCarIds: [...new Set([...availability.disabledCarIds, carId])],
+    });
+  }
+
+  function enableCar(carId: string) {
+    saveAvailability({
+      ...availability,
+      disabledCarIds: availability.disabledCarIds.filter((id) => id !== carId),
+    });
+  }
+
+  function toggleFixedProgression(candidate: PublicOptimizerCandidate) {
+    const configuration = candidate.configuration;
+    const rule = {
+      carId: candidate.carId,
+      fixedProgression: configuration.fixedProgression,
+      ...(configuration.fixedProgression === "STAR" ? { starLevel: configuration.starLevel ?? 1 } : {}),
+    };
+    const isSet = availability.disabledProgressions.some((item) =>
+      item.carId === rule.carId && item.fixedProgression === rule.fixedProgression &&
+      (item.fixedProgression !== "STAR" || item.starLevel === rule.starLevel),
+    );
+    const disabledProgressions = isSet
+      ? availability.disabledProgressions.filter((item) => !(
+          item.carId === rule.carId && item.fixedProgression === rule.fixedProgression &&
+          (item.fixedProgression !== "STAR" || item.starLevel === rule.starLevel)
+        ))
+      : [...availability.disabledProgressions, rule];
+    saveAvailability({ ...availability, disabledProgressions });
+  }
+
+  function selectTieMember(key: string, recordId: string) {
+    setSelectedMembers((current) => ({ ...current, [key]: recordId }));
+  }
+
+  const canShowResults = allTracksSelected && activeTargetCount > 0;
+  const notification = optimizerOutput?.notification ?? null;
+
+  return (
+    <div className={styles.shell}>
+      <header className={styles.header}>
+        <div className={styles.brandMark}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/images/gauntlet-badge.png" alt="Asphalt Gauntlet" />
+        </div>
+        <div className={styles.brandCopy}>
+          <p className={styles.eyebrow}>ASPHALT LEGENDS UNITE</p>
+          <h1>GAUNTLET</h1>
+          <p>Find the strongest recorded combinations for your target times.</p>
+        </div>
+        <div className={availabilityStyles.headerActions}>
+          <button
+            className={availabilityStyles.availabilityToggle}
+            type="button"
+            aria-expanded={showAvailability}
+            onClick={() => setShowAvailability((value) => !value)}
+          >{showAvailability ? "CLOSE AVAILABILITY" : "AVAILABILITY"}</button>
+          <a className={`${styles.adminLink} ${availabilityStyles.adminLinkReset}`} href="/admin/login">ADMIN</a>
+        </div>
+      </header>
+
+      {showAvailability && (
+        <section className={availabilityStyles.availabilityPanel} aria-labelledby="availability-title">
+          <div className={availabilityStyles.availabilityHeading}>
+            <div>
+              <p className={styles.eyebrow}>LOCAL BROWSER SETTINGS</p>
+              <h2 id="availability-title">MY GARAGE AVAILABILITY</h2>
+              <p>Choose which cars and fixed progression levels are available to the lineup optimizer.</p>
+            </div>
+            <div className={availabilityStyles.availabilityFilters} aria-label="Configuration progression filters">
+              <button type="button" aria-pressed={showFixedProgressions} className={showFixedProgressions ? availabilityStyles.filterActive : ""} onClick={() => setShowFixedProgressions((value) => !value)}>FIXED PROGRESSION</button>
+              <button type="button" aria-pressed={showNonFixedProgressions} className={showNonFixedProgressions ? availabilityStyles.filterActive : ""} onClick={() => setShowNonFixedProgressions((value) => !value)}>NON-FIXED PROGRESSION</button>
+            </div>
+          </div>
+          {!availabilityLoaded ? (
+            <p className={availabilityStyles.availabilityEmpty}>LOADING SAVED AVAILABILITY...</p>
+          ) : availabilityCars.length === 0 ? (
+            <p className={availabilityStyles.availabilityEmpty}>NO RECORDED CAR CONFIGURATIONS ARE AVAILABLE TO MANAGE.</p>
+          ) : (
+            (["D", "C", "B", "A", "S"] as CarClass[]).map((carClass) => {
+              const classCars = availabilityCars.filter((item) => item.car.class === carClass);
+              if (classCars.length === 0) return null;
+              const maxStarLevels = [...new Set(classCars.map((item) => item.car.maxStarLevel))].sort((a, b) => a - b);
+              return (
+                <div className={availabilityStyles.availabilityClass} key={carClass}>
+                  <h3>{CLASS_LABELS[carClass]}</h3>
+                  {maxStarLevels.map((maxStarLevel) => (
+                    <div className={availabilityStyles.availabilityMaxStar} key={`${carClass}:${maxStarLevel}`}>
+                      <h4>MAX {maxStarLevel}★</h4>
+                      <div className={availabilityStyles.availabilityCarGrid}>
+                        {classCars.filter((item) => item.car.maxStarLevel === maxStarLevel).map(({ car, configurations }) => {
+                          const isCarDisabled = availability.disabledCarIds.includes(car.id);
+                          const visibleConfigurations = configurations.filter((candidate) =>
+                            showFixedProgressions ||
+                            (showNonFixedProgressions && candidate.configuration.nonFixedProgression !== "NONE"),
+                          );
+                          return (
+                            <article className={`${availabilityStyles.availabilityCar} ${isCarDisabled ? availabilityStyles.availabilityCarDisabled : ""}`} key={car.id}>
+                              <div className={availabilityStyles.availabilityCarHeader}>
+                                <strong>{car.brand} {car.name}</strong>
+                                <button type="button" onClick={() => isCarDisabled ? enableCar(car.id) : disableCar(car.id)}>
+                                  {isCarDisabled ? "RE-ENABLE CAR" : "DISABLE CAR"}
+                                </button>
+                              </div>
+                              <div className={availabilityStyles.availabilityCardPreview}>
+                                <CarCard candidate={configurations[0]} isDefault={false} compact className={availabilityStyles.availabilityCompactCard} />
+                              </div>
+                              <div className={availabilityStyles.availabilityConfigurations}>
+                                {visibleConfigurations.map((candidate) => {
+                                  const configuration = candidate.configuration;
+                                  const hasRule = availability.disabledProgressions.some((item) =>
+                                    item.carId === car.id && item.fixedProgression === configuration.fixedProgression &&
+                                    (configuration.fixedProgression !== "STAR" || item.starLevel === (configuration.starLevel ?? 1)),
+                                  );
+                                  const available = applyAvailability(
+                                    [candidate as PublicOptimizerCandidate & AvailabilityCandidate], availability,
+                                  )[0]?.isAvailable ?? false;
+                                  return (
+                                    <div className={availabilityStyles.availabilityConfiguration} key={configuration.id}>
+                                      <span>{getProgressionLabel(candidate)}</span>
+                                      {showFixedProgressions && (
+                                        <button
+                                          type="button"
+                                          disabled={isCarDisabled}
+                                          className={!available && !hasRule ? availabilityStyles.availabilityInheritedDisabled : hasRule ? availabilityStyles.availabilityRuleActive : ""}
+                                          onClick={() => toggleFixedProgression(candidate)}
+                                        >{hasRule ? "CLEAR RULE" : available ? "DISABLE FROM HERE" : "DISABLED BY LOWER RULE"}</button>
+                                      )}
+                                      {showNonFixedProgressions && configuration.nonFixedProgression !== "NONE" && (
+                                        <small>{configuration.nonFixedProgression === "EVO" ? "EVO · FOLLOWS GOLD AVAILABILITY" : "OVERCLOCK"}</small>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                                {visibleConfigurations.length === 0 && <small className={availabilityStyles.availabilityNoConfigs}>No configurations in this filter.</small>}
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })
+          )}
+          <p className={availabilityStyles.availabilityFootnote}>Settings are saved only in this browser. Disabling a fixed progression also disables higher fixed progressions; Stock and OC remain unaffected by a Gold rule.</p>
+        </section>
+      )}
+
+      <section className={styles.trackSection} aria-labelledby="track-section-title">
+        <div className={styles.sectionHeading}>
+          <div><span>01</span><h2 id="track-section-title">SELECT YOUR TRACKS</h2></div>
+          <p>{selectedTrackIds.length} / 5 SELECTED</p>
+        </div>
+        <div className={styles.trackGrid}>
+          {slots.map((slot, index) => {
+            const track = slot.trackId ? trackById.get(slot.trackId) : undefined;
+            const map = track?.map;
+            return (
+              <article className={styles.trackCard} key={index}>
+                <div className={styles.trackCardTop}>
+                  <div className={styles.trackMapLogo}>
+                    {map?.logoUrl || map?.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={map.logoUrl ?? map.imageUrl ?? ""} alt="" />
+                    ) : <span>{map?.name.slice(0, 2).toUpperCase() ?? "AG"}</span>}
+                  </div>
+                  <div className={styles.trackTitle}>
+                    <small>{map?.name ?? `TRACK SLOT ${index + 1}`}</small>
+                    <strong>{getTrackTitle(track)}</strong>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={styles.trackArtwork}
+                  onClick={() => setPickerSlot(index)}
+                  aria-label={`Choose track for slot ${index + 1}`}
+                  style={track?.imageUrl ? { backgroundImage: `linear-gradient(180deg, transparent 40%, rgba(4,8,35,.7)), url("${track.imageUrl.replaceAll('"', '%22')}")` } : undefined}
+                >
+                  {!track && <><span className={styles.plus}>+</span><strong>CHOOSE TRACK</strong></>}
+                  {track && <span className={styles.changeTrack}>CHANGE TRACK</span>}
+                </button>
+                <div className={styles.trackTimeArea}>
+                  <span className={styles.targetLabel}>TARGET TIME</span>
+                  <TimeInput
+                    value={slot}
+                    slotNumber={index + 1}
+                    onChange={(time, hasTypedInput) => updateSlotTime(index, time, hasTypedInput)}
+                  />
+                  {track && <button className={styles.clearTrack} type="button" onClick={() => clearTrack(index)}>REMOVE</button>}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className={styles.resultsSection} aria-labelledby="results-title">
+        <div className={styles.sectionHeading}>
+          <div><span>02</span><h2 id="results-title">RECOMMENDED LINEUPS</h2></div>
+          <p>{canShowResults ? `${activeTargetCount} TARGETED TRACK${activeTargetCount === 1 ? "" : "S"}` : "AWAITING INPUT"}</p>
+        </div>
+        <div
+          className={styles.resultsViewport}
+          style={resultHeight ? { height: `${resultHeight}px` } : undefined}
+        >
+          {!availabilityLoaded && (
+            <div className={styles.resultsPlaceholder}>LOADING SAVED AVAILABILITY...</div>
+          )}
+          {availabilityLoaded && !allTracksSelected && (
+            <div className={styles.resultsPlaceholder}>SELECT FIVE DISTINCT TRACKS TO CONTINUE.</div>
+          )}
+          {availabilityLoaded && allTracksSelected && activeTargetCount === 0 && (
+            <div className={styles.resultsPlaceholder}>ENTER AT LEAST ONE NON-ZERO TARGET TIME.</div>
+          )}
+          {availabilityLoaded && canShowResults && lineups.length > 0 && (
+            <div className={styles.resultsList}>
+              {lineups.map((lineup, index) => (
+                <div ref={index === 0 ? firstResultRef : undefined} key={lineup.identity}>
+                  <ResultRow
+                    lineup={lineup}
+                    selectedMembers={selectedMembers}
+                    candidateById={candidateById}
+                    onSelectTieMember={selectTieMember}
+                    onDisableCar={disableCar}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+          {availabilityLoaded && canShowResults && lineups.length === 0 && notification && (
+            <div className={styles.notification} role="status">
+              <span>NO LINEUP AVAILABLE</span>
+              <strong>{notification.message}</strong>
+            </div>
+          )}
+          {availabilityLoaded && canShowResults && lineups.length === 0 && !notification && (
+            <div className={styles.resultsPlaceholder}>NO LINEUPS AVAILABLE.</div>
+          )}
+        </div>
+      </section>
+
+      {pickerSlot !== null && (
+        <TrackPicker
+          maps={maps}
+          tracks={tracks}
+          selectedTrackIds={selectedTrackIds.filter((id) => id !== slots[pickerSlot]?.trackId)}
+          onSelect={chooseTrack}
+          onClose={() => setPickerSlot(null)}
+        />
+      )}
+
+      {!availabilityLoaded && <span className={styles.srOnly}>Loading saved availability...</span>}
+    </div>
+  );
+}

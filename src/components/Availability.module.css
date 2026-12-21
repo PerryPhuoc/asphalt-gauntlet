@@ -1,0 +1,43 @@
+.headerActions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.adminLinkReset { margin-left: 0; }
+.availabilityToggle { padding: 10px 14px; border: 1px solid rgba(117,154,255,.55); background: rgba(35,62,145,.35); color: #dce6ff; font-size: 10px; font-weight: 900; letter-spacing: .1em; }
+.availabilityToggle:hover { background: rgba(70,120,245,.3); }
+.availabilityPanel { margin: 22px 0 28px; padding: 18px; border: 1px solid rgba(117,154,255,.48); background: rgba(4,8,35,.7); }
+.availabilityHeading { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 16px; }
+.availabilityHeading h2 { margin: 0; color: #f0f4ff; font-size: 20px; font-style: italic; font-weight: 1000; letter-spacing: .04em; }
+.availabilityHeading > div:first-child > p:last-child { margin: 6px 0 0; color: #b9c9f8; font-size: 10px; }
+.availabilityFilters { display: flex; flex-wrap: wrap; gap: 6px; }
+.availabilityFilters button { padding: 8px 10px; border: 1px solid rgba(117,154,255,.4); background: rgba(4,8,35,.65); color: #9fb5ed; font-size: 8px; font-weight: 900; letter-spacing: .08em; }
+.availabilityFilters .filterActive { border-color: #a9c2ff; background: rgba(70,120,245,.28); color: #fff; }
+.availabilityClass { margin-top: 18px; }
+.availabilityClass > h3 { margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid rgba(117,154,255,.35); color: #a9c2ff; font-size: 13px; font-weight: 1000; letter-spacing: .14em; }
+.availabilityMaxStar { margin: 12px 0 0; }
+.availabilityMaxStar > h4 { margin: 0 0 8px; color: #e5ecff; font-size: 10px; font-weight: 900; letter-spacing: .1em; }
+.availabilityCarGrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,310px),1fr)); gap: 9px; }
+.availabilityCar { min-width: 0; padding: 10px; border: 1px solid rgba(117,154,255,.3); background: rgba(17,27,92,.48); }
+.availabilityCarDisabled { opacity: .62; }
+.availabilityCarHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.availabilityCarHeader strong { min-width: 0; overflow: hidden; color: #f0f4ff; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.availabilityCarHeader button, .availabilityConfiguration button { flex: 0 0 auto; padding: 5px 7px; border: 1px solid rgba(117,154,255,.4); background: rgba(4,8,35,.72); color: #dce6ff; font-size: 7px; font-weight: 900; letter-spacing: .06em; }
+.availabilityCarHeader button:hover, .availabilityConfiguration button:hover:not(:disabled) { border-color: #c5d5ff; background: rgba(70,120,245,.28); }
+.availabilityCardPreview { max-width: 260px; margin: 0 auto 8px; }
+.availabilityCompactCard { height: 180px; min-height: 180px; grid-template-rows: 27px repeat(4,minmax(22px,1fr)) 37px; }
+.availabilityConfigurations { display: flex; flex-direction: column; gap: 5px; }
+.availabilityConfiguration { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 7px; background: rgba(4,8,35,.48); }
+.availabilityConfiguration > span { color: #cbd8fa; font-size: 9px; font-weight: 900; }
+.availabilityConfiguration small { color: #8fa9e9; font-size: 7px; font-weight: 800; text-align: right; }
+.availabilityConfiguration button:disabled { cursor: not-allowed; opacity: .4; }
+.availabilityConfiguration .availabilityRuleActive { border-color: rgba(255,190,110,.65); color: #ffd39b; }
+.availabilityConfiguration .availabilityInheritedDisabled { opacity: .65; }
+.availabilityNoConfigs, .availabilityEmpty { display: block; padding: 10px; color: #9fb5ed; font-size: 9px; }
+.availabilityFootnote { margin: 16px 0 0; color: #91a8e5; font-size: 9px; line-height: 1.5; }
+@media (max-width: 680px) {
+  .headerActions { gap: 5px; }
+  .availabilityToggle { padding: 8px 6px; font-size: 7px; }
+  .availabilityPanel { padding: 11px; }
+  .availabilityHeading { align-items: flex-start; flex-direction: column; }
+  .availabilityHeading h2 { font-size: 16px; }
+  .availabilityFilters { width: 100%; }
+  .availabilityFilters button { flex: 1 1 auto; padding: 7px 5px; font-size: 7px; }
+  .availabilityCarGrid { grid-template-columns: minmax(0,1fr); }
+}
