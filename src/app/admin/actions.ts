@@ -7,6 +7,12 @@ import {
   verifyAdminSession,
   destroyAdminSession,
 } from "@/lib/admin-auth";
+import {
+  deactivateMap,
+  deactivateTrack,
+  reactivateMap,
+  reactivateTrack,
+} from "@/lib/admin/map-track-service";
 
 const CAR_CLASSES = ["D", "C", "B", "A", "S"] as const;
 type CarClassValue = (typeof CAR_CLASSES)[number];
@@ -298,12 +304,12 @@ export async function setMapActive(
   }
 
   try {
-    await prisma.map.update({
-      where: { id },
-      data: { isActive },
-    });
+    if (isActive) {
+      await reactivateMap(id);
+    } else {
+      await deactivateMap(id);
+    }
 
-    // Track statuses are intentionally left unchanged.
     revalidatePath("/admin");
     revalidatePath("/");
 
@@ -396,10 +402,11 @@ export async function setTrackActive(
   }
 
   try {
-    await prisma.track.update({
-      where: { id },
-      data: { isActive },
-    });
+    if (isActive) {
+      await reactivateTrack(id);
+    } else {
+      await deactivateTrack(id);
+    }
 
     revalidatePath("/admin");
     revalidatePath("/");

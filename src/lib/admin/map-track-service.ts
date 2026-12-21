@@ -1,6 +1,7 @@
 import "server-only";
 
 import { Prisma } from "../../../generated/prisma/client";
+import { reconcileIdentities } from "./record-service";
 import { prisma } from "@/lib/prisma";
 
 export type SaveMapInput = {
@@ -172,7 +173,11 @@ export async function deactivateTrack(trackId: string) {
       });
 
       if (!track) throw new Error("Track not found.");
-      if (!track.isActive) return track;
+
+      const affectedRecords = await tx.record.findMany({
+        where: { trackId },
+        select: { trackId: true, bestTimeMs: true },
+      });
 
       await tx.track.update({
         where: { id: trackId },
@@ -183,6 +188,8 @@ export async function deactivateTrack(trackId: string) {
         where: { trackId, isActive: true },
         data: { isActive: false },
       });
+
+      await reconcileIdentities(tx, affectedRecords);
 
       return tx.track.findUniqueOrThrow({
         where: { id: trackId },
@@ -241,9 +248,17 @@ export async function deactivateMap(mapId: string) {
       });
 
       if (!map) throw new Error("Map not found.");
-      if (!map.isActive) return map;
 
       const trackIds = map.tracks.map((track) => track.id);
+      const affectedRecords =
+        trackIds.length > 0
+          ? await tx.record.findMany({
+              where: {
+                trackId: { in: trackIds },
+              },
+              select: { trackId: true, bestTimeMs: true },
+            })
+          : [];
 
       await tx.map.update({
         where: { id: mapId },
@@ -261,6 +276,8 @@ export async function deactivateMap(mapId: string) {
           data: { isActive: false },
         });
       }
+
+      await reconcileIdentities(tx, affectedRecords);
 
       return tx.map.findUniqueOrThrow({
         where: { id: mapId },

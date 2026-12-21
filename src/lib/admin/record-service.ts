@@ -15,7 +15,7 @@ export type UpdateRecordInput = SaveRecordInput & {
   id: string;
 };
 
-type RecordIdentity = {
+export type RecordIdentity = {
   trackId: string;
   bestTimeMs: number;
 };
@@ -135,6 +135,18 @@ async function reconcileTiePackage(
       trackId: identity.trackId,
       bestTimeMs: identity.bestTimeMs,
       isActive: true,
+      track: {
+        is: {
+          isActive: true,
+          map: { is: { isActive: true } },
+        },
+      },
+      configuration: {
+        is: {
+          isActive: true,
+          car: { is: { isActive: true } },
+        },
+      },
     },
     select: { id: true },
   });
@@ -201,7 +213,7 @@ async function reconcileTiePackage(
   });
 }
 
-async function reconcileIdentities(
+export async function reconcileIdentities(
   tx: Prisma.TransactionClient,
   identities: RecordIdentity[],
 ): Promise<void> {
@@ -442,7 +454,23 @@ export async function setTiePackageDefault(
         where: {
           tiePackageId,
           recordId,
-          record: { isActive: true },
+          record: {
+            is: {
+              isActive: true,
+              track: {
+                is: {
+                  isActive: true,
+                  map: { is: { isActive: true } },
+                },
+              },
+              configuration: {
+                is: {
+                  isActive: true,
+                  car: { is: { isActive: true } },
+                },
+              },
+            },
+          },
         },
         select: { id: true },
       });
