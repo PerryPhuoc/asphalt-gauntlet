@@ -442,7 +442,7 @@
 
 .carCard {
   position: relative;
-  height: 100%;
+  height: 250;
   display: grid;
   grid-template-columns: 48px repeat(6, minmax(0, 1fr)) 31px;
   grid-template-rows: 27px repeat(4, minmax(22px, 1fr)) 37px 25px 25px;
