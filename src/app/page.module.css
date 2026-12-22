@@ -390,20 +390,55 @@
 }
 
 .lineupCards {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: stretch;
   gap: 9px;
   min-width: 0;
 }
 
 .resultCarWrap {
-  flex: 1 1 0;
   min-width: 0;
-  max-width: 330px;
+  max-width: none;
   display: flex;
   flex-direction: column;
   gap: 5px;
 }
+
+
+.trackColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  min-width: 0;
+}
+
+.resultTrackName {
+  margin: 0;
+  padding: 0;
+  color: #aebfe9;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  text-align: left;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.emptyTrackSlot {
+  display: block;
+  padding: 12px 0;
+  color: #71809f;
+  font-size: 18px;
+  text-align: left;
+}
+
+.trackColumn .resultCarWrap {
+  width: 100%;
+}
+
 
 .carCard {
   position: relative;
@@ -433,10 +468,9 @@
   grid-row: 1;
   display: grid;
   place-items: center;
-  margin: 3px 0 3px 3px;
-  background: #162d83;
+  margin: 3px 0;
   color: #fff;
-  font-size: 8px;
+  font-size: 25px;
   font-weight: 1000;
   letter-spacing: .03em;
 }
@@ -447,27 +481,24 @@
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 2px;
-  padding: 3px 0;
-  background: rgba(2, 5, 26, .65);
 }
 
 .starCell {
   display: grid;
   place-items: center;
   min-width: 0;
-  background: #070b27;
   color: #ffdb69;
-  font-size: 11px;
+  font-size: 25px;
 }
 
 .starFilled {
-  background: #b78a25;
+  /* background: #b78a25; */
   color: #fff0a9;
   text-shadow: 0 1px 3px #6d4a06;
 }
 
 .starGoldLocked {
-  background: #080b20;
+  color: black;
 }
 
 .carTopSpacer {
@@ -560,11 +591,10 @@
   align-items: center;
   gap: 5px;
   padding: 3px 7px;
-  background: rgba(2, 5, 26, .6);
 }
 
 .goldCard .carNameRow {
-  background: rgba(41, 28, 4, .48);
+  /* background: rgba(41, 28, 4, .48); */
 }
 
 .carIdentity {
@@ -944,7 +974,7 @@
   }
 
   .carClass {
-    font-size: 7px;
+    font-size: 15px;
   }
 
   .carNameRow {
@@ -1073,7 +1103,7 @@
   }
 
   .carClass {
-    font-size: 5px;
+    font-size: 15px;
   }
 
   .starCell {

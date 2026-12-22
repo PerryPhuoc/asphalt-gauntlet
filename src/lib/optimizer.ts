@@ -203,7 +203,7 @@ function hasDistinctCarCompletion(
  * Important domain details:
  * - Only targeted tracks contribute candidates or ranking time.
  * - A track with no qualifying records does not invalidate other tracks.
- * - Multiple records from one track may appear in the same lineup.
+ * - Each selected track slot contributes at most one assignment per lineup.
  * - A car may appear only once in a lineup, even if it has several records.
  * - A lineup must contain 3–5 distinct cars; no fillers are introduced.
  * - Ranking is distinct-car count descending, then total best time ascending.
@@ -335,11 +335,13 @@ export function optimizeLineups(input: OptimizerInput): OptimizerOutput {
     startIndex: number,
     assignments: OptimizerAssignment[],
     totalBestTimeMs: number,
+    usedSlotIndices: Set<number>,
   ): void {
     if (assignments.length >= 3 && hasDistinctCarCompletion(assignments)) {
       const identity = getCanonicalLineupIdentity(
         assignments.map(({ identity: assignmentIdentity }) => assignmentIdentity),
       );
+
       if (!seenLineupIdentities.has(identity)) {
         seenLineupIdentities.add(identity);
         allLineups.push({
@@ -357,21 +359,30 @@ export function optimizeLineups(input: OptimizerInput): OptimizerOutput {
 
     for (let index = startIndex; index < candidatePool.length; index += 1) {
       const assignment = candidatePool[index];
+
+      // A lineup can contain only one assignment for each selected track.
+      if (usedSlotIndices.has(assignment.slotIndex)) {
+        continue;
+      }
+
       assignments.push(assignment);
+      usedSlotIndices.add(assignment.slotIndex);
 
       if (hasDistinctCarCompletion(assignments)) {
         search(
           index + 1,
           assignments,
           totalBestTimeMs + getAssignmentBestTime(assignment),
+          usedSlotIndices,
         );
       }
 
+      usedSlotIndices.delete(assignment.slotIndex);
       assignments.pop();
     }
   }
 
-  search(0, [], 0);
+  search(0, [], 0, new Set<number>());
 
   if (allLineups.length === 0) {
     // Notifications are fallback states. A valid lineup from other targeted

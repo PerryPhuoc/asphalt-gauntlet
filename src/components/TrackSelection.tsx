@@ -74,11 +74,11 @@ const EVO_SLOT_ORDER: EvoPartCategory[] = [
   "SPECIAL_PACK",
 ];
 const CLASS_LABELS: Record<CarClass, string> = {
-  D: "CLASS D",
-  C: "CLASS C",
-  B: "CLASS B",
-  A: "CLASS A",
-  S: "CLASS S",
+  D: "D",
+  C: "C",
+  B: "B",
+  A: "A",
+  S: "S",
 };
 const WEIGHT_LABELS: Record<EvoWeight, string> = {
   LIGHT: "LIGHT",
@@ -377,7 +377,7 @@ function CarCard({
             <span
               key={index}
               className={`${styles.starCell} ${!isGold && index < currentStars ? styles.starFilled : ""} ${isGold ? styles.starGoldLocked : ""}`}
-            >{!isGold && index < currentStars ? "★" : ""}</span>
+            >{(isGold || index < currentStars) ? "★" : ""}</span>
           ))}
         </div>
         <span className={styles.carTopSpacer} />
@@ -428,16 +428,19 @@ function CarCard({
   );
 }
 
+
 function ResultRow({
   lineup,
   selectedMembers,
   candidateById,
+  selectedTrackNames,
   onSelectTieMember,
   onDisableCar,
 }: {
   lineup: OptimizerLineup;
   selectedMembers: SelectedMemberState;
   candidateById: Map<string, PublicOptimizerCandidate>;
+  selectedTrackNames: string[];
   onSelectTieMember: (key: string, recordId: string) => void;
   onDisableCar: (carId: string) => void;
 }) {
@@ -451,20 +454,24 @@ function ResultRow({
     assignment: Extract<OptimizerAssignment, { kind: "tie-package" }>,
   ) {
     const occupiedCarIds = new Set(resolutionInput.normalCarIds);
+
     for (const otherAssignment of packageAssignments) {
       if (otherAssignment.tiePackage.id === assignment.tiePackage.id) continue;
 
       const selectedRecordId =
         resolution.visitorSelections[otherAssignment.tiePackage.id] ??
         resolution.resolvedSelections[otherAssignment.tiePackage.id];
+
       const selectedMember = otherAssignment.members.find(
         (member) => member.recordId === selectedRecordId,
       );
+
       if (selectedMember) occupiedCarIds.add(selectedMember.carId);
     }
 
     const currentVisitorRecordId =
       resolution.visitorSelections[assignment.tiePackage.id];
+
     return assignment.members.filter((member) => {
       if (
         occupiedCarIds.has(member.carId) &&
@@ -480,6 +487,7 @@ function ResultRow({
           [assignment.tiePackage.id]: member.recordId,
         },
       });
+
       return (
         attempted.visitorSelections[assignment.tiePackage.id] === member.recordId &&
         attempted.hasFeasibleCompletion
@@ -487,61 +495,114 @@ function ResultRow({
     });
   }
 
+  function renderAssignment(assignment: OptimizerAssignment | undefined) {
+    if (!assignment) {
+      return <span className={styles.emptyTrackSlot}>—</span>;
+    }
+
+    if (assignment.kind === "record") {
+      const candidate = candidateById.get(assignment.candidate.recordId);
+      if (!candidate) return null;
+
+      return (
+        <div className={styles.resultCarWrap}>
+          <CarCard
+            candidate={candidate}
+            isDefault={false}
+            onDisable={onDisableCar}
+          />
+        </div>
+      );
+    }
+
+    const packageId = assignment.tiePackage.id;
+    const tieKey = getTiePackageSelectionKey(lineup.identity, packageId);
+
+    const currentId = resolution.hasFeasibleCompletion
+      ? resolution.resolvedSelections[packageId] ?? ""
+      : resolution.visitorSelections[packageId] ?? "";
+
+    const candidate =
+      resolution.hasFeasibleCompletion && currentId
+        ? candidateById.get(currentId)
+        : undefined;
+
+    const options = getValidOptions(assignment);
+
+    const isDefault = Boolean(
+      candidate &&
+      assignment.tiePackage.defaultRecordId === candidate.recordId,
+    );
+
+    return (
+      <div className={styles.resultCarWrap}>
+        {candidate && (
+          <CarCard
+            candidate={candidate}
+            isDefault={isDefault}
+            onDisable={onDisableCar}
+          />
+        )}
+
+        <label className={styles.tieSelector}>
+          <span>
+            {candidate
+              ? "OTHER TIED CARS"
+              : "CHOOSE AN AVAILABLE TIED CAR"}
+          </span>
+
+          <select
+            value={currentId}
+            onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+              onSelectTieMember(tieKey, event.target.value)
+            }
+            aria-label="Choose another car with the same recorded time"
+          >
+            {!candidate && <option value="">CHOOSE A CAR</option>}
+
+            {options.map((member) => (
+              <option key={member.recordId} value={member.recordId}>
+                {member.carName}
+                {member.recordId === assignment.tiePackage.defaultRecordId
+                  ? " · DEFAULT"
+                  : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+    );
+  }
+
   return (
     <section className={styles.resultRow}>
-      <div className={styles.rankLabel}><span>RANK</span><strong>#{lineup.rank}</strong></div>
+      <div className={styles.rankLabel}>
+        <strong># TOP {lineup.rank}</strong>
+      </div>
+
       <div className={styles.lineupCards}>
         {!resolution.hasFeasibleCompletion && (
-          <div className={styles.resultsPlaceholder} role="status">
+          <div
+            className={styles.resultsPlaceholder}
+            role="status"
+            style={{ gridColumn: "1 / -1" }}
+          >
             TIE PACKAGE SELECTIONS NEED RESOLUTION.
           </div>
         )}
-        {lineup.assignments.map((assignment) => {
-          if (assignment.kind === "record") {
-            const candidate = candidateById.get(assignment.candidate.recordId);
-            if (!candidate) return null;
-            return (
-              <div className={styles.resultCarWrap} key={assignment.candidate.recordId}>
-                <CarCard candidate={candidate} isDefault={false} onDisable={onDisableCar} />
-              </div>
-            );
-          }
 
-          const packageId = assignment.tiePackage.id;
-          const tieKey = getTiePackageSelectionKey(lineup.identity, packageId);
-          const currentId = resolution.hasFeasibleCompletion
-            ? resolution.resolvedSelections[packageId] ?? ""
-            : resolution.visitorSelections[packageId] ?? "";
-          const candidate = resolution.hasFeasibleCompletion && currentId
-            ? candidateById.get(currentId)
-            : undefined;
-          const options = getValidOptions(assignment);
-          const isDefault = Boolean(
-            candidate && assignment.tiePackage.defaultRecordId === candidate.recordId,
+        {Array.from({ length: SLOT_COUNT }, (_, slotIndex) => {
+          const assignment = lineup.assignments.find(
+            (item) => item.slotIndex === slotIndex,
           );
+
           return (
-            <div className={styles.resultCarWrap} key={assignment.tiePackage.id}>
-              {candidate && (
-                <CarCard candidate={candidate} isDefault={isDefault} onDisable={onDisableCar} />
-              )}
-              <label className={styles.tieSelector}>
-                <span>{candidate ? "OTHER TIED CARS" : "CHOOSE AN AVAILABLE TIED CAR"}</span>
-                <select
-                  value={currentId}
-                  onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-                    onSelectTieMember(tieKey, event.target.value)
-                  }
-                  aria-label="Choose another car with the same recorded time"
-                >
-                  {!candidate && <option value="">CHOOSE A CAR</option>}
-                  {options.map((member) => (
-                    <option key={member.recordId} value={member.recordId}>
-                      {member.carName}
-                      {member.recordId === assignment.tiePackage.defaultRecordId ? " · DEFAULT" : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            <div className={styles.trackColumn} key={slotIndex}>
+              <div className={styles.resultTrackName}>
+                {selectedTrackNames[slotIndex] ?? "UNKNOWN TRACK"}
+              </div>
+
+              {renderAssignment(assignment)}
             </div>
           );
         })}
@@ -549,6 +610,7 @@ function ResultRow({
     </section>
   );
 }
+
 
 export default function TrackSelection({ maps, tracks, candidates }: Props) {
   const [slots, setSlots] = useState<TrackSlot[]>(emptySlots);
@@ -634,6 +696,11 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
   }, [activeTargetCount, allTracksSelected, availableCandidates, slots, targetTimes]);
 
   const lineups = optimizerOutput?.lineups ?? EMPTY_OPTIMIZER_LINEUPS;
+  const selectedTrackNames = slots.map((slot) =>
+    slot.trackId
+      ? trackById.get(slot.trackId)?.name ?? "UNKNOWN TRACK"
+      : "SELECT TRACK",
+  );
 
   useEffect(
     () =>
@@ -953,6 +1020,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                     lineup={lineup}
                     selectedMembers={selectedMembers}
                     candidateById={candidateById}
+                    selectedTrackNames={selectedTrackNames}
                     onSelectTieMember={selectTieMember}
                     onDisableCar={disableCar}
                   />
