@@ -369,11 +369,9 @@
 .rankLabel {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: left;
   justify-content: center;
   gap: 5px;
-  border: 1px solid rgba(70, 120, 245, .55);
-  background: rgba(4, 8, 35, .78);
 }
 
 .rankLabel span {
@@ -391,6 +389,7 @@
 
 .lineupCards {
   display: grid;
+  grid-column: 1 / -1;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: stretch;
   gap: 9px;
@@ -594,7 +593,7 @@
 }
 
 .goldCard .carNameRow {
-  /* background: rgba(41, 28, 4, .48); */
+  background: none;
 }
 
 .carIdentity {

@@ -575,39 +575,40 @@ function ResultRow({
   }
 
   return (
-    <section className={styles.resultRow}>
+    <>
       <div className={styles.rankLabel}>
         <strong># TOP {lineup.rank}</strong>
       </div>
-
-      <div className={styles.lineupCards}>
-        {!resolution.hasFeasibleCompletion && (
-          <div
-            className={styles.resultsPlaceholder}
-            role="status"
-            style={{ gridColumn: "1 / -1" }}
-          >
-            TIE PACKAGE SELECTIONS NEED RESOLUTION.
-          </div>
-        )}
-
-        {Array.from({ length: SLOT_COUNT }, (_, slotIndex) => {
-          const assignment = lineup.assignments.find(
-            (item) => item.slotIndex === slotIndex,
-          );
-
-          return (
-            <div className={styles.trackColumn} key={slotIndex}>
-              <div className={styles.resultTrackName}>
-                {selectedTrackNames[slotIndex] ?? "UNKNOWN TRACK"}
-              </div>
-
-              {renderAssignment(assignment)}
+      <section className={styles.resultRow}>
+        <div className={styles.lineupCards}>
+          {!resolution.hasFeasibleCompletion && (
+            <div
+              className={styles.resultsPlaceholder}
+              role="status"
+              style={{ gridColumn: "1 / -1" }}
+            >
+              TIE PACKAGE SELECTIONS NEED RESOLUTION.
             </div>
-          );
-        })}
-      </div>
-    </section>
+          )}
+
+          {Array.from({ length: SLOT_COUNT }, (_, slotIndex) => {
+            const assignment = lineup.assignments.find(
+              (item) => item.slotIndex === slotIndex,
+            );
+
+            return (
+              <div className={styles.trackColumn} key={slotIndex}>
+                <div className={styles.resultTrackName}>
+                  {selectedTrackNames[slotIndex] ?? "UNKNOWN TRACK"}
+                </div>
+
+                {renderAssignment(assignment)}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    </>
   );
 }
 
