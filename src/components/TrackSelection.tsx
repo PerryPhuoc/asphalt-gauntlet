@@ -455,6 +455,9 @@ function ResultRow({
   const resolutionInput = getTiePackageResolutionInput(lineup, selectedMembers);
   const resolution = resolveTiePackageSelections(resolutionInput);
 
+  const [openTiePackageId, setOpenTiePackageId] = useState<string | null>(null);
+  const [tieSearch, setTieSearch] = useState("");
+
   function getValidOptions(
     assignment: Extract<OptimizerAssignment, { kind: "tie-package" }>,
   ) {
@@ -548,33 +551,115 @@ function ResultRow({
             onDisable={onDisableCar}
           />
         )}
-
-        <label className={styles.tieSelector}>
+    
+        <button
+          type="button"
+          className={styles.tieSelector}
+          onClick={() => {
+            setTieSearch("");
+            setOpenTiePackageId(
+              openTiePackageId === packageId ? null : packageId,
+            );
+          }}
+        >
           <span>
-            {candidate
-              ? "CARS WITH THE SAME FINISH TIME"
-              : "CHOOSE AN AVAILABLE CAR"}
+            {candidate ? "CHANGE CAR" : "CHOOSE AN AVAILABLE CAR"}
           </span>
-
-          <select
-            value={currentId}
-            onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-              onSelectTieMember(tieKey, event.target.value)
-            }
-            aria-label="Choose another car with the same recorded time"
+          <span className={styles.tieSelectorCount}>
+            {options.length} AVAILABLE
+          </span>
+        </button>
+    
+        {openTiePackageId === packageId && (
+          <div
+            className={styles.tiePopupBackdrop}
+            onClick={() => setOpenTiePackageId(null)}
           >
-            {!candidate && <option value="">CHOOSE A CAR</option>}
-
-            {options.map((member) => (
-              <option key={member.recordId} value={member.recordId}>
-                {member.carName}
-                {member.recordId === assignment.tiePackage.defaultRecordId
-                  ? " · DEFAULT"
-                  : ""}
-              </option>
-            ))}
-          </select>
-        </label>
+            <div
+              className={styles.tiePopup}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Choose a car from this tie package"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className={styles.tiePopupHeader}>
+                <strong>CHOOSE YOUR CAR</strong>
+    
+                <button
+                  type="button"
+                  className={styles.tiePopupClose}
+                  onClick={() => setOpenTiePackageId(null)}
+                  aria-label="Close car selection"
+                >
+                  ×
+                </button>
+              </div>
+    
+              <input
+                type="search"
+                className={styles.tieSearch}
+                placeholder="SEARCH CAR NAME..."
+                value={tieSearch}
+                onChange={(event) => setTieSearch(event.target.value)}
+              />
+    
+              <div className={styles.tiePopupList}>
+                {options
+                  .filter((member) =>
+                    member.carName
+                      .toLowerCase()
+                      .includes(tieSearch.trim().toLowerCase()),
+                  )
+                  .map((member) => {
+                    const optionCandidate = candidateById.get(member.recordId);
+    
+                    if (!optionCandidate) return null;
+    
+                    const optionIsDefault =
+                      member.recordId === assignment.tiePackage.defaultRecordId;
+    
+                    const isSelected = member.recordId === currentId;
+    
+                    return (
+                      <div
+                        key={member.recordId}
+                        className={`${styles.tiePopupOption} ${
+                          isSelected ? styles.tiePopupOptionSelected : ""
+                        }`}
+                        onClick={() => {
+                          onSelectTieMember(tieKey, member.recordId);
+                          setOpenTiePackageId(null);
+                          setTieSearch("");
+                        }}
+                      >
+                        <CarCard
+                          candidate={optionCandidate}
+                          isDefault={optionIsDefault}
+                          compact
+                        />
+    
+                        {isSelected && (
+                          <span className={styles.tieSelectedLabel}>
+                            CURRENT
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+    
+                {options.filter((member) =>
+                  member.carName
+                    .toLowerCase()
+                    .includes(tieSearch.trim().toLowerCase()),
+                ).length === 0 && (
+                  <div className={styles.tiePopupEmpty}>
+                    NO MATCHING CARS FOUND
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }

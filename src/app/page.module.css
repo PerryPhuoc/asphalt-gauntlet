@@ -888,27 +888,168 @@
 }
 
 .tieSelector {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 8px;
+  border: 1px solid rgba(117, 154, 255, .45);
+  border-radius: 5px;
+  background: #080e3b;
+  color: #a9c2ff;
+  cursor: pointer;
+  text-align: left;
+}
+
+.tieSelector > span:first-child {
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .08em;
+}
+
+.tieSelectorCount {
+  flex-shrink: 0;
+  color: #7189c4;
+  font-size: 7px;
+  font-weight: 800;
+}
+
+.tiePopupBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, .78);
+  backdrop-filter: blur(4px);
+}
+
+.tiePopup {
+  width: min(100%, 620px);
+  max-height: min(85vh, 760px);
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 12px;
+  padding: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(117, 154, 255, .5);
+  border-radius: 5px;
+  background:
+  linear-gradient(
+    118deg,
+    transparent 0% 24%,
+    rgba(110, 175, 255, 0.08) 24.5%,
+    transparent 25% 58%,
+    rgba(0, 210, 255, 0.09) 58.5%,
+    transparent 59%
+  ),
+  radial-gradient(
+    ellipse 55% 45% at 52% 88%,
+    rgba(0, 175, 255, 0.55) 0%,
+    rgba(24, 108, 224, 0.25) 50%,
+    transparent 80%
+  ),
+  radial-gradient(
+    ellipse 45% 35% at 58% 22%,
+    rgba(88, 56, 175, 0.35) 0%,
+    transparent 75%
+  ),
+  linear-gradient(135deg, #163a8c 0%, #102b6e 48%, #0a1b4a 100%);
+  box-shadow: 0 12px 50px rgba(0, 0, 0, .65);
 }
 
-.tieSelector span {
-  color: #a9c2ff;
-  font-size: 7px;
-  font-weight: 900;
-  letter-spacing: .1em;
+.tiePopupHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #eaf0ff;
+  font-size: 15px;
 }
 
-.tieSelector select {
+.tiePopupClose {
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(117, 154, 255, .35);
+  border-radius: 50%;
+  background: #111b3d;
+  color: white;
+  font-size: 21px;
+  cursor: pointer;
+}
+
+.tieSearch {
   width: 100%;
   min-width: 0;
-  padding: 5px;
-  border: 1px solid rgba(117, 154, 255, .45);
-  border-radius: 0;
-  background: #080e3b;
-  color: #eaf0ff;
-  font-size: 9px;
+  padding: 10px;
+  border: 1px solid rgba(117, 154, 255, .4);
+  border-radius: 5px;
+  outline: none;
+  background: #030817;
+  color: white;
+  font-size: 12px;
+}
+
+.tieSearch:focus {
+  border-color: #8baaff;
+}
+
+.tiePopupList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  overflow-y: auto;
+  min-height: 0;
+  padding: 2px;
+}
+
+.tiePopupOption {
+  position: relative;
+  min-width: 0;
+  cursor: pointer;
+  outline: 1px solid rgba(117, 154, 255, .18);
+  transition: outline-color .15s ease;
+}
+
+.tiePopupOption:hover {
+  outline: 1px solid #8baaff;
+}
+
+.tiePopupOptionSelected {
+  outline: 2px solid #c6ff00;
+}
+
+.tieSelectedLabel {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 2;
+  padding: 3px 5px;
+  background: #c6ff00;
+  color: #101010;
+  font-size: 8px;
+  font-weight: 1000;
+}
+
+.tiePopupEmpty {
+  grid-column: 1 / -1;
+  padding: 24px 8px;
+  color: #71809f;
+  font-size: 10px;
+  font-weight: 800;
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .tiePopup {
+    padding: 10px;
+  }
+
+  .tiePopupList {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .tieWarning {
