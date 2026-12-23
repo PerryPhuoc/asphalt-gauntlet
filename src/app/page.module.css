@@ -513,7 +513,6 @@
   width: 100%;
 }
 
-
 .carCard {
   position: relative;
   height: 250px;
@@ -697,8 +696,9 @@
 
 .carIdentity small {
   overflow: hidden;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 700;
+  font-style: italic;
   opacity: .78;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -722,12 +722,13 @@
 }
 
 .carStatus strong {
-  font-size: 10px;
+  font-size: 15px;
   font-weight: 1000;
   font-style: italic;
 }
 
 .carStatus small {
+  margin-top: -2px;
   font-size: 7px;
   font-weight: 900;
 }
@@ -768,6 +769,71 @@
   color: #46330b;
 }
 
+.goldCard.evoCard {
+  background:
+    linear-gradient(
+      125deg,
+      transparent 0 70%,
+      #b65aff 70.5% 76%,
+      white,
+      transparent 77.5%
+    ),
+    linear-gradient(
+      125deg,
+      transparent 0 75%,
+      rgba(12, 7, 27, .96) 75% 100%
+    ),
+    repeating-linear-gradient(
+      122deg,
+      rgba(255, 255, 255, 0.14) 0px,
+      rgba(255, 255, 255, 0.14) 48px,
+      transparent 48px,
+      transparent 96px
+    ),
+    linear-gradient(
+      180deg,
+      #ffe300 0%,
+      #ffd000 55%,
+      #ffbe00 100%
+    );
+
+  box-shadow:
+    0 0 8px rgba(183, 80, 255, .4),
+    0 5px 15px rgba(0, 0, 0, .2);
+}
+
+.carCard.evoCard .carTimeRow strong, .carCard.evoCard .disableCarButton, .carCard.evoCard .carStatus strong {
+  color: white;
+}
+
+.evoWeight {
+  display: inline-block;
+  padding: 2px 5px;
+  margin-top: 2px;
+  border-radius: 3px;
+  color: #111;
+  font-size: 7px;
+  font-weight: 1000;
+  letter-spacing: .06em;
+  text-align: center;
+}
+
+.weightLight {
+  background: #C6FF00;
+}
+
+.weightNeutral {
+  background: #FFD600;
+}
+
+.weightHeavy {
+  background: #FF9100;
+}
+
+.weightOverload {
+  background: #FF0055;
+}
+
 .carTimeRow strong {
   font-family: var(--font-geist-mono), monospace;
   font-size: 15px;
@@ -776,7 +842,7 @@
 
 .youtubeButton {
   grid-column: 7 / span 2;
-  grid-row: 7 / span 2;
+  grid-row: 7;
   align-self: stretch;
   justify-self: stretch;
   display: grid;
@@ -786,7 +852,7 @@
   border: none;
   border-radius: 6px;
   color: #fff;
-  font-size: 20px;
+  font-size: 12px;
   font-weight: 900;
   line-height: 1;
 }
@@ -805,15 +871,20 @@
 }
 
 .disableCarButton {
-  margin-top: 2px;
-  padding: 1px 3px;
+  grid-column: 7 / span 2;
+  grid-row: 8;
+  align-self: stretch;
+  justify-self: stretch;
+  margin: 3px;
+  padding: 1px 2px;
   border: 1px solid rgba(255, 255, 255, .28);
-  background: rgba(4, 8, 35, .35);
+  background: rgba(4, 8, 35, 0.37);
   color: inherit;
-  font-size: 6px;
+  font-size: 8px;
   font-weight: 900;
   letter-spacing: .04em;
-  border-radius: 5px;
+  border-radius: 6px;
+  cursor: pointer;
 }
 
 .tieSelector {

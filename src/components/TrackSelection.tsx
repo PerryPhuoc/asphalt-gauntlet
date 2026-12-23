@@ -364,12 +364,18 @@ function CarCard({
   const isEvo = configuration.nonFixedProgression === "EVO";
   const isOverclock = configuration.nonFixedProgression === "OC";
   const status = getConfigurationStatus(candidate);
-  const statusDetail = isEvo && configuration.evoWeight
-    ? WEIGHT_LABELS[configuration.evoWeight]
-    : null;
+  const statusDetail = isEvo && configuration.evoWeight ? WEIGHT_LABELS[configuration.evoWeight] : null;
+  const weightClass = configuration.evoWeight
+  ? {
+      LIGHT: styles.weightLight,
+      NEUTRAL: styles.weightNeutral,
+      HEAVY: styles.weightHeavy,
+      OVERLOAD: styles.weightOverload,
+    }[configuration.evoWeight]
+  : "";
 
   return (
-    <article className={`${styles.carCard} ${isGold ? styles.goldCard : ""} ${className ?? ""}`}>
+    <article className={` ${styles.carCard} ${isGold ? styles.goldCard : ""} ${isEvo ? styles.evoCard : ""} ${className ?? ""} `}>
       <div className={styles.carTopRow}>
         <span className={styles.carClass}>{CLASS_LABELS[car.class]}</span>
         <div className={styles.starCells}>
@@ -385,7 +391,6 @@ function CarCard({
       <div className={styles.carArtworkRow}>
         <div className={styles.carArtwork}>
           {car.imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
             <img src={car.imageUrl} alt={`${car.brand} ${car.name}`} />
           ) : <span>{`${car.brand} ${car.name}`.slice(0, 2).toUpperCase()}</span>}
         </div>
@@ -395,7 +400,6 @@ function CarCard({
             return (
               <div className={styles.evoCell} key={category} title={assignment?.part.name ?? category.replaceAll("_", " ")}>
                 {assignment?.part.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
                   <img src={assignment.part.imageUrl} alt={assignment.part.name} />
                 ) : assignment ? <span>{assignment.part.name.slice(0, 2).toUpperCase()}</span> : null}
                 {assignment?.isKeyPart && <b className={styles.keyPartMarker}>KEY PART</b>}
@@ -412,8 +416,8 @@ function CarCard({
         </div>
         <div className={styles.carStatus}>
           <strong>{status}</strong>
-          {statusDetail && <small>{statusDetail}</small>}
-          {onDisable && <button className={styles.disableCarButton} type="button" onClick={() => onDisable(car.id)}>🚫 DISABLE</button>}
+          {statusDetail && (
+            <small className={`${styles.evoWeight} ${weightClass}`}>{statusDetail}</small>)}
         </div>
       </div>
       {!compact && (
@@ -424,6 +428,7 @@ function CarCard({
           {isDefault && <span className={styles.defaultBadge}>DEFAULT</span>}
         </>
       )}
+      {onDisable && <button className={styles.disableCarButton} type="button" onClick={() => onDisable(car.id)}>⦸ DISABLE</button>}
     </article>
   );
 }
