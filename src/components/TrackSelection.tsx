@@ -686,7 +686,8 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
   const activeTargetCount = targetTimes.filter((time) => time !== null).length;
 
   const optimizerOutput: OptimizerOutput | null = useMemo(() => {
-    if (!allTracksSelected || activeTargetCount === 0) return null;
+    if (!allTracksSelected) return null;
+  
     return optimizeLineups({
       tracks: slots.map((slot, index) => ({
         trackId: slot.trackId as string,
@@ -694,7 +695,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
       })),
       candidates: availableCandidates,
     });
-  }, [activeTargetCount, allTracksSelected, availableCandidates, slots, targetTimes]);
+  }, [allTracksSelected, availableCandidates, slots, targetTimes]);
 
   const lineups = optimizerOutput?.lineups ?? EMPTY_OPTIMIZER_LINEUPS;
   const selectedTrackNames = slots.map((slot) =>
@@ -833,7 +834,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
     setSelectedMembers((current) => ({ ...current, [key]: recordId }));
   }
 
-  const canShowResults = allTracksSelected && activeTargetCount > 0;
+  const canShowResults = allTracksSelected;
   const notification = optimizerOutput?.notification ?? null;
 
   return (
@@ -998,7 +999,13 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
       <section className={styles.resultsSection} aria-labelledby="results-title">
         <div className={styles.sectionHeading}>
           <div><span>02</span><h2 id="results-title">RECOMMENDED LINEUPS</h2></div>
-          <p>{canShowResults ? `${activeTargetCount} TARGETED TRACK${activeTargetCount === 1 ? "" : "S"}` : "AWAITING INPUT"}</p>
+          <p>
+            {canShowResults
+              ? activeTargetCount === 0
+                ? "ALL SELECTED TRACKS"
+                : `${activeTargetCount} TARGETED TRACK${activeTargetCount === 1 ? "" : "S"}`
+              : "AWAITING INPUT"}
+          </p>
         </div>
         <div
           className={styles.resultsViewport}
@@ -1009,9 +1016,6 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
           )}
           {availabilityLoaded && !allTracksSelected && (
             <div className={styles.resultsPlaceholder}>SELECT FIVE DISTINCT TRACKS TO CONTINUE.</div>
-          )}
-          {availabilityLoaded && allTracksSelected && activeTargetCount === 0 && (
-            <div className={styles.resultsPlaceholder}>ENTER AT LEAST ONE NON-ZERO TARGET TIME.</div>
           )}
           {availabilityLoaded && canShowResults && lineups.length > 0 && (
             <div className={styles.resultsList}>

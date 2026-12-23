@@ -20,7 +20,7 @@ interface OptimizerAssignmentBase {
   /** Position of this track in the visitor's original five-track selection. */
   slotIndex: number;
   trackId: string;
-  targetTimeMs: number;
+  targetTimeMs: number | null;
   identity: LogicalAssignmentIdentity;
 }
 
@@ -61,7 +61,7 @@ interface ScoredLineup {
 
 interface TargetedTrack {
   trackId: string;
-  targetTimeMs: number;
+  targetTimeMs: number | null;
   slotIndex: number;
 }
 
@@ -219,16 +219,25 @@ export function optimizeLineups(input: OptimizerInput): OptimizerOutput {
       selectedTrackIds.has(candidate.trackId) && isUsableRecord(candidate),
   );
 
-  const targetedTracks: TargetedTrack[] = input.tracks.flatMap(
-    (track, slotIndex) =>
-      track.targetTimeMs !== null && track.targetTimeMs > 0
-        ? [{ trackId: track.trackId, targetTimeMs: track.targetTimeMs, slotIndex }]
-        : [],
+  const targetedTracks: TargetedTrack[] = input.tracks.map(
+    (track, slotIndex) => ({
+      trackId: track.trackId,
+      targetTimeMs:
+        track.targetTimeMs !== null && track.targetTimeMs > 0
+          ? track.targetTimeMs
+          : null,
+      slotIndex,
+    }),
   );
-
+  
+  const targetCount = targetedTracks.filter(
+    (track) => track.targetTimeMs !== null,
+  ).length;
   let hasNoAvailable = false;
   let hasNoQualifying = false;
   let hasNoRecord = false;
+  let noQualifyingTrackCount = 0;
+
   const candidatePool: OptimizerAssignment[] = [];
   const candidatesById = new Map(
     usableRecords.map((candidate) => [candidate.recordId, candidate]),
@@ -307,11 +316,18 @@ export function optimizeLineups(input: OptimizerInput): OptimizerOutput {
     }
 
     const qualifyingAssignments = availableAssignments.filter(
-      (assignment) => getAssignmentBestTime(assignment) < track.targetTimeMs,
+      (assignment) =>
+        track.targetTimeMs === null ||
+        getAssignmentBestTime(assignment) < track.targetTimeMs,
     );
 
     if (qualifyingAssignments.length === 0) {
       hasNoQualifying = true;
+    
+      if (track.targetTimeMs !== null) {
+        noQualifyingTrackCount += 1;
+      }
+    
       continue;
     }
 
@@ -384,33 +400,78 @@ export function optimizeLineups(input: OptimizerInput): OptimizerOutput {
 
   search(0, [], 0, new Set<number>());
 
-  if (allLineups.length === 0) {
-    // Notifications are fallback states. A valid lineup from other targeted
-    // tracks must not be discarded because one track has no qualifying record.
+  // A target must be beaten before the optimizer can return a lineup.
+  // The Easter egg is reserved for all five targeted tracks failing.
+  if (hasNoQualifying) {
     if (hasNoAvailable) {
       return {
         lineups: [],
         notification: createNotification("NO_AVAILABLE_CAR_CONFIGURATION"),
       };
     }
-    if (hasNoQualifying) {
-      return {
-        lineups: [],
-        notification: createNotification("NO_QUALIFYING_RESULT"),
-      };
-    }
-    if (hasNoRecord) {
-      return {
-        lineups: [],
-        notification: createNotification("NO_RECORD"),
-      };
-    }
 
+    const shouldShowEasterEgg =
+      targetCount === 5 &&
+      noQualifyingTrackCount === 5 &&
+      !hasNoRecord &&
+      !hasNoAvailable;
+
+    return {
+      lineups: [],
+      notification: createNotification(
+        shouldShowEasterEgg
+          ? "EASTER_EGG"
+          : "NO_QUALIFYING_RESULT",
+      ),
+    };
+  }
+
+  if (allLineups.length === 0) {
+  // The five-target challenge has a special Easter egg outcome:
+  // all five tracks have records and available configurations,
+  // but none of their records beats its target time.
+  const shouldShowEasterEgg =
+    targetedTracks.length === 5 &&
+    targetedTracks.every((track) => track.targetTimeMs !== null) &&
+    !hasNoRecord &&
+    !hasNoAvailable &&
+    hasNoQualifying;
+
+  if (shouldShowEasterEgg) {
     return {
       lineups: [],
       notification: createNotification("EASTER_EGG"),
     };
   }
+
+  // Notifications are fallback states. A valid lineup from other targeted
+  // tracks must not be discarded because one track has no qualifying record.
+  if (hasNoAvailable) {
+    return {
+      lineups: [],
+      notification: createNotification("NO_AVAILABLE_CAR_CONFIGURATION"),
+    };
+  }
+
+  if (hasNoQualifying) {
+    return {
+      lineups: [],
+      notification: createNotification("NO_QUALIFYING_RESULT"),
+    };
+  }
+
+  if (hasNoRecord) {
+    return {
+      lineups: [],
+      notification: createNotification("NO_RECORD"),
+    };
+  }
+
+  return {
+    lineups: [],
+    notification: createNotification("EASTER_EGG"),
+  };
+}
 
   allLineups.sort(compareScoredLineups);
 
