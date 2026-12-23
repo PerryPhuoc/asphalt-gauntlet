@@ -398,11 +398,11 @@ function CarCard({
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={assignment.part.imageUrl} alt={assignment.part.name} />
                 ) : assignment ? <span>{assignment.part.name.slice(0, 2).toUpperCase()}</span> : null}
-                {assignment?.isKeyPart && <b className={styles.keyPartMarker}>◆</b>}
+                {assignment?.isKeyPart && <b className={styles.keyPartMarker}>KEY PART</b>}
               </div>
             );
           })}
-          {isOverclock && <div className={styles.overclockCell}><span>OVERCLOCK</span></div>}
+          {isOverclock && <div className={styles.overclockCell}><span>◈ OVERCLOCK</span></div>}
         </div>
       </div>
       <div className={styles.carNameRow}>
@@ -413,14 +413,14 @@ function CarCard({
         <div className={styles.carStatus}>
           <strong>{status}</strong>
           {statusDetail && <small>{statusDetail}</small>}
-          {onDisable && <button className={styles.disableCarButton} type="button" onClick={() => onDisable(car.id)}>DISABLE</button>}
+          {onDisable && <button className={styles.disableCarButton} type="button" onClick={() => onDisable(car.id)}>🚫 DISABLE</button>}
         </div>
       </div>
       {!compact && (
         <>
-          <div className={`${styles.carTimeRow} ${styles.bestTimeRow}`}><span>BEST</span><strong>{formatTimeMs(candidate.bestTimeMs)}</strong></div>
-          <div className={`${styles.carTimeRow} ${styles.averageTimeRow}`}><span>AVERAGE</span><strong>{candidate.averageTimeMs != null ? formatTimeMs(candidate.averageTimeMs) : "—"}</strong></div>
-          {candidate.youtubeUrl && <a className={styles.youtubeButton} href={candidate.youtubeUrl} target="_blank" rel="noreferrer">▶ YOUTUBE</a>}
+          <div className={`${styles.carTimeRow} ${styles.bestTimeRow}`}><span>BEST TIME</span><strong>{formatTimeMs(candidate.bestTimeMs)}</strong></div>
+          <div className={`${styles.carTimeRow} ${styles.averageTimeRow}`}><span>AVERAGE TIME</span><strong>{candidate.averageTimeMs != null ? formatTimeMs(candidate.averageTimeMs) : "—"}</strong></div>
+          {candidate.youtubeUrl && <a className={styles.youtubeButton} href={candidate.youtubeUrl} target="_blank" rel="noreferrer">▶</a>}
           {isDefault && <span className={styles.defaultBadge}>DEFAULT</span>}
         </>
       )}
@@ -547,8 +547,8 @@ function ResultRow({
         <label className={styles.tieSelector}>
           <span>
             {candidate
-              ? "OTHER TIED CARS"
-              : "CHOOSE AN AVAILABLE TIED CAR"}
+              ? "CARS WITH THE SAME FINISH TIME"
+              : "CHOOSE AN AVAILABLE CAR"}
           </span>
 
           <select

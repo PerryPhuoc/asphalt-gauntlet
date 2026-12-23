@@ -653,11 +653,10 @@ background-size: 36px 36px, 100% 100%, 100% 100%;
 
 .keyPartMarker {
   position: absolute;
-  top: 0;
-  right: 1px;
+  top: 0; 
   color: #ffe37a;
-  font-size: 7px;
-  text-shadow: 0 1px 2px #000;
+  font-size: 5px;
+  text-shadow: #000000 0px 0px 2px, #000000 0px 0px 4px;
 }
 
 .overclockCell {
@@ -674,7 +673,7 @@ background-size: 36px 36px, 100% 100%, 100% 100%;
 .overclockCell span {
   writing-mode: vertical-rl;
   transform: rotate(180deg);
-  font-size: 9px;
+  font-size: 15px;
   font-weight: 1000;
   letter-spacing: .12em;
 }
@@ -702,6 +701,7 @@ background-size: 36px 36px, 100% 100%, 100% 100%;
 .carIdentity small {
   overflow: hidden;
   font-size: 8px;
+  font-weight: 700;
   opacity: .78;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -721,11 +721,13 @@ background-size: 36px 36px, 100% 100%, 100% 100%;
   flex-direction: column;
   align-items: flex-end;
   text-align: right;
+  margin-right: 2px;
 }
 
 .carStatus strong {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 1000;
+  font-style: italic;
 }
 
 .carStatus small {
@@ -739,11 +741,11 @@ background-size: 36px 36px, 100% 100%, 100% 100%;
   justify-content: space-between;
   gap: 4px;
   padding: 3px 7px;
-  border-top: 1px solid rgba(117, 154, 255, .2);
   background: rgba(2, 5, 26, .45);
 }
 
 .bestTimeRow {
+  border-top-right-radius: 15px;
   grid-column: 1 / span 6;
   grid-row: 7;
 }
@@ -760,7 +762,7 @@ background-size: 36px 36px, 100% 100%, 100% 100%;
 
 .carTimeRow span {
   color: #9fb8f4;
-  font-size: 7px;
+  font-size: 10px;
   font-weight: 900;
   letter-spacing: .08em;
 }
@@ -771,8 +773,8 @@ background-size: 36px 36px, 100% 100%, 100% 100%;
 
 .carTimeRow strong {
   font-family: var(--font-geist-mono), monospace;
-  font-size: 10px;
-  font-weight: 800;
+  font-size: 15px;
+  font-weight: 900;
 }
 
 .youtubeButton {
@@ -783,11 +785,13 @@ background-size: 36px 36px, 100% 100%, 100% 100%;
   display: grid;
   place-items: center;
   margin: 3px;
-  background: #b51e32;
+  background: #ff0033;
+  border: none;
+  border-radius: 6px;
   color: #fff;
-  font-size: 7px;
+  font-size: 20px;
   font-weight: 900;
-  letter-spacing: .05em;
+  line-height: 1;
 }
 
 .defaultBadge {
@@ -795,11 +799,12 @@ background-size: 36px 36px, 100% 100%, 100% 100%;
   top: 31px;
   left: 5px;
   padding: 3px 5px;
-  background: #d6ad3c;
+  background: #979797a5;
   color: #201604;
   font-size: 7px;
   font-weight: 1000;
   letter-spacing: .1em;
+  border-radius: 5px;
 }
 
 .disableCarButton {
@@ -811,6 +816,7 @@ background-size: 36px 36px, 100% 100%, 100% 100%;
   font-size: 6px;
   font-weight: 900;
   letter-spacing: .04em;
+  border-radius: 5px;
 }
 
 .tieSelector {
