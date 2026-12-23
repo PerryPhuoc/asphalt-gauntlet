@@ -116,7 +116,7 @@
   min-width: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: 54px minmax(150px, 1fr) auto;
+  grid-template-rows: 54px auto auto;
   overflow: hidden;
   border: 1px solid rgba(70, 120, 245, .82);
   background: rgba(17, 27, 92, .72);
@@ -183,8 +183,9 @@
   grid-row: 2;
   position: relative;
   display: flex;
-  min-width: 0;
-  min-height: 150px;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  min-height: 0;
   align-items: center;
   justify-content: center;
   flex-direction: column;
@@ -192,7 +193,7 @@
   border: 0;
   border-top: 1px solid rgba(70, 120, 245, .42);
   border-bottom: 1px solid rgba(70, 120, 245, .42);
-  background-color: rgba(4, 8, 35, .85);
+  background-color: #190739;
   background-size: contain;
   background-repeat: no-repeat;
   background-position: center;
