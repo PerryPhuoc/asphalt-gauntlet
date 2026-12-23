@@ -119,7 +119,8 @@
   grid-template-rows: 54px auto auto;
   overflow: hidden;
   border: 1px solid rgba(70, 120, 245, .82);
-  background: rgba(17, 27, 92, .72);
+  border-radius: 5px;
+  background: linear-gradient(rgba(0, 175, 255, 0.55), #190739, #190739, #190739, #190739, rgba(0, 175, 255, 0.55));
   box-shadow: 0 0 16px rgba(70, 120, 245, .12);
 }
 
@@ -205,16 +206,49 @@
 }
 
 .trackArtwork strong {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 40px;
+  gap: 10px;
+  width: 100%;
+
+  color: #ffffff;
+  font-family: 'Arial Black', Impact, sans-serif;
   font-size: 10px;
-  letter-spacing: .12em;
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  text-transform: uppercase;
+  text-shadow: 0 0 8px rgba(255, 255, 255, 0.45);
+  background: transparent;
 }
 
 .plus {
-  color: #8fb1ff;
-  font-size: 42px;
-  font-weight: 300;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+
+  background: rgba(255, 255, 255, 0.34);
+  border: 2.5px solid #ffffff;
+  box-shadow: 
+    0 0 16px rgba(255, 255, 255, 0.75),
+    0 0 6px rgba(255, 255, 255, 0.95),
+    inset 0 0 14px rgba(255, 255, 255, 0.45);
+
+  color: #ffffff;
+  font-family: Arial, sans-serif;
+  font-size: 44px;
+  font-weight: 500;
   line-height: 1;
-  text-shadow: 0 0 18px rgba(70, 120, 245, .9);
+  text-shadow: 
+    0 0 6px #ffffff,
+    0 0 16px rgba(255, 255, 255, 0.85);
+  user-select: none;
 }
 
 .changeTrack {
@@ -239,29 +273,49 @@
   grid-column: 1 / span 3;
   grid-row: 3;
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 4px 5px;
-  padding: 7px;
-  background: rgba(4, 8, 38, .7);
+  gap: 5px 6px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 6px 4px;
+  background: transparent;
 }
 
 .targetLabel {
   grid-column: 1 / -1;
-  color: #91adf2;
-  font-size: 8px;
+  text-align: center;
+  color: #05070c;
+  font-family: 'Arial Black', Impact, sans-serif;
+  font-size: 15px;
+  font-style: italic;
   font-weight: 900;
-  letter-spacing: .14em;
+  line-height: 1;
+  text-transform: uppercase;
+  text-shadow: 0 0 2px rgba(255, 255, 255, 0.807);
 }
 
 .timeInput {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 1px;
+  gap: 3px;
+  width: 100%;
   min-width: 0;
-  color: #eaf0ff;
+  box-sizing: border-box;
+  padding: 7px 10px;
+
+  background: #000000;
+  clip-path: polygon(0% 0%, 100% 0%, 97% 87%, 63% 91%, 59% 100%, 2% 89%);
+
+  color: #ffffff;
   font-family: var(--font-geist-mono), monospace;
+  font-size: 14px;
+  font-style: italic;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
 }
 
 .timeInput input {
@@ -269,7 +323,7 @@
   min-width: 0;
   padding: 4px 0;
   border: 1px solid rgba(117, 154, 255, .32);
-  border-radius: 0;
+  border-radius: 2px;
   outline: none;
   background: rgba(4, 8, 35, .85);
   color: #fff;
@@ -296,16 +350,31 @@
 }
 
 .clearTrack {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: 0;
-  background: transparent;
+  cursor: pointer;
+  height: 33px;
+  width: 60px;
+
+  background: #0a1026;
+  clip-path:  polygon(10% 0%, 100% 0%, 93% 100%, 0% 100%);
+
   color: #8fa9e9;
-  font-size: 8px;
+  font-size: 10px;
+  font-style: italic;
   font-weight: 900;
-  letter-spacing: .05em;
+  line-height: 1;
+  text-transform: uppercase;
+  margin-top: -3px;
+  margin-left: -10px;
+  padding-right: 9px;
 }
 
 .clearTrack:hover {
-  color: #fff;
+  color: #ffffff;
 }
 
 .resultsSection {
@@ -376,7 +445,8 @@
   padding-left: 2%;
   justify-content: center;
   gap: 5px;
-  background: linear-gradient(45deg, black, #2787db, transparent, transparent, transparent);
+  background: linear-gradient(165deg, black, #2787db, transparent, transparent, transparent);
+  border-radius: 5px;
 }
 
 .rankLabel span {
@@ -452,13 +522,34 @@
   grid-template-rows: 27px repeat(4, minmax(22px, 1fr)) 37px 25px 25px;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid rgba(117, 154, 255, .58);
-  background: linear-gradient(145deg, rgba(9, 15, 57, .97), rgba(22, 43, 119, .94));
+  border-radius: 5px;
+  background:
+  /* Subtle grid of faint dots */
+  radial-gradient(rgba(255, 255, 255, 0.14) 1.5px, transparent 1.5px),
+  /* Soft central purple spotlight behind the car */
+  radial-gradient(
+    ellipse 65% 55% at 55% 48%,
+    rgba(116, 48, 178, 0.65) 0%,
+    transparent 75%
+  ),
+  /* Deep royal-purple to dark-plum base */
+  linear-gradient(145deg, rgba(44, 18, 79, 0.98), rgba(22, 11, 46, 0.96));
+background-size: 36px 36px, 100% 100%, 100% 100%;
+
   box-shadow: 0 5px 15px rgba(0, 0, 0, .2);
 }
 
 .goldCard {
-  background: linear-gradient(145deg, #b68a25, #f2d77b 52%, #9e741b);
+  background:
+  repeating-linear-gradient(
+    122deg,
+    rgba(255, 255, 255, 0.14) 0px,
+    rgba(255, 255, 255, 0.14) 48px,
+    transparent 48px,
+    transparent 96px
+  ),
+  linear-gradient(180deg, #ffe300 0%, #ffd000 55%, #ffbe00 100%);
+
   color: #171126;
   border-color: #ffe8a1;
 }
@@ -472,11 +563,12 @@
   grid-row: 1;
   display: grid;
   place-items: center;
-  margin: 3px 0;
   color: #fff;
-  font-size: 25px;
+  font-size: 18px;
   font-weight: 1000;
-  letter-spacing: .03em;
+  background: linear-gradient(115deg, black 70%, transparent, transparent, transparent, transparent);
+  margin-top: -3px;
+  margin-left: -13px;
 }
 
 .starCells {
@@ -496,8 +588,7 @@
 }
 
 .starFilled {
-  /* background: #b78a25; */
-  color: #fff0a9;
+  color: linear-gradient(145deg, #a67617, #d4a338 35%, #fff0a8 50%, #c48f21 65%, #7a5209);
   text-shadow: 0 1px 3px #6d4a06;
 }
 
@@ -521,7 +612,6 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 65%, rgba(80, 126, 255, .3), transparent 65%);
   color: #c6d5ff;
   font-size: 24px;
   font-weight: 1000;
@@ -575,8 +665,10 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: linear-gradient(180deg, #1e3c94, #07112f);
-  color: #a9c9ff;
+  background: linear-gradient(45deg, red, #ff5e14, orange, #8f2d00, rgb(55, 34, 68), #8f2d00, orange, #ff5e14, red);
+  color: #fff6a3;
+  border: rgb(255, 119, 0) 1px solid;
+  border-radius: 5px;
 }
 
 .overclockCell span {

@@ -978,11 +978,11 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                   aria-label={`Choose track for slot ${index + 1}`}
                   style={track?.imageUrl ? { backgroundImage: `linear-gradient(180deg, transparent 40%, rgba(4,8,35,.7)), url("${track.imageUrl.replaceAll('"', '%22')}")` } : undefined}
                 >
-                  {!track && <><span className={styles.plus}>+</span><strong>CHOOSE TRACK</strong></>}
+                  {!track && <><span className={styles.plus}>+</span><strong>━━━━ CHOOSE TRACK ━━━━</strong></>}
                   {track && <span className={styles.changeTrack}>CHANGE TRACK</span>}
                 </button>
                 <div className={styles.trackTimeArea}>
-                  <span className={styles.targetLabel}>TARGET TIME</span>
+                  <span className={styles.targetLabel}>TIME TO BEAT</span>
                   <TimeInput
                     value={slot}
                     slotNumber={index + 1}

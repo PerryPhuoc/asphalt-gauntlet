@@ -21,8 +21,27 @@ html, body {
 body {
   color: var(--gauntlet-white);
   background:
-    radial-gradient(ellipse 55% 30% at 52% 100%, rgba(42, 100, 232, .78), transparent 78%),
-    linear-gradient(180deg, #0a0d36 0%, #0d164e 22%, #131f6b 48%, #1d3aa8 75%, #275ce0 100%);
+  linear-gradient(
+    118deg,
+    transparent 0% 24%,
+    rgba(110, 175, 255, 0.08) 24.5%,
+    transparent 25% 58%,
+    rgba(0, 210, 255, 0.09) 58.5%,
+    transparent 59%
+  ),
+  radial-gradient(
+    ellipse 55% 45% at 52% 88%,
+    rgba(0, 175, 255, 0.55) 0%,
+    rgba(24, 108, 224, 0.25) 50%,
+    transparent 80%
+  ),
+  radial-gradient(
+    ellipse 45% 35% at 58% 22%,
+    rgba(88, 56, 175, 0.35) 0%,
+    transparent 75%
+  ),
+  linear-gradient(135deg, #163a8c 0%, #102b6e 48%, #0a1b4a 100%);
+
   font-family: Arial, Helvetica, sans-serif;
   overflow-x: hidden;
 }
@@ -54,9 +73,6 @@ a {
   z-index: -1;
   pointer-events: none;
   opacity: .48;
-  background:
-    linear-gradient(124deg, transparent 0 15%, rgba(92, 141, 255, .11) 15.1%, transparent 15.5% 35%, rgba(92, 141, 255, .08) 35.1%, transparent 35.5% 62%, rgba(92, 141, 255, .09) 62.1%, transparent 62.5%),
-    linear-gradient(132deg, transparent 0 48%, rgba(92, 141, 255, .08) 48.1%, transparent 48.5% 76%, rgba(92, 141, 255, .06) 76.1%, transparent 76.5%);
 }
 
 .gauntlet-shell {
