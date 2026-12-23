@@ -516,7 +516,7 @@
 
 .carCard {
   position: relative;
-  height: 250;
+  height: 250px;
   display: grid;
   grid-template-columns: 48px repeat(6, minmax(0, 1fr)) 31px;
   grid-template-rows: 27px repeat(4, minmax(22px, 1fr)) 37px 25px 25px;
@@ -524,17 +524,14 @@
   overflow: hidden;
   border-radius: 5px;
   background:
-  /* Subtle grid of faint dots */
   radial-gradient(rgba(255, 255, 255, 0.14) 1.5px, transparent 1.5px),
-  /* Soft central purple spotlight behind the car */
   radial-gradient(
     ellipse 65% 55% at 55% 48%,
     rgba(116, 48, 178, 0.65) 0%,
     transparent 75%
   ),
-  /* Deep royal-purple to dark-plum base */
   linear-gradient(145deg, rgba(44, 18, 79, 0.98), rgba(22, 11, 46, 0.96));
-background-size: 36px 36px, 100% 100%, 100% 100%;
+  background-size: 36px 36px, 100% 100%, 100% 100%;
 
   box-shadow: 0 5px 15px rgba(0, 0, 0, .2);
 }
@@ -1026,271 +1023,394 @@ background-size: 36px 36px, 100% 100%, 100% 100%;
   border: 0;
 }
 
-@media (max-width: 1050px) {
-  .trackGrid {
-    gap: 7px;
-  }
 
-  .trackCard {
-    grid-template-rows: 48px repeat(3, minmax(28px, 1fr)) 62px;
-  }
+/* =========================================================
+   TABLET AND SMALL DESKTOP
+   ========================================================= */
 
-  .trackMapLogo {
-    width: 34px;
-    height: 34px;
+   @media (max-width: 1050px) {
+    .trackGrid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 9px;
+    }
+  
+    .trackCard {
+      grid-template-rows: 48px auto auto;
+    }
+  
+    .trackMapLogo {
+      width: 34px;
+      height: 34px;
+    }
+  
+    .trackTitle strong {
+      font-size: 10px;
+    }
+  
+    .trackTitle small {
+      font-size: 7px;
+    }
+  
+    .timeInput input {
+      width: 20px;
+      font-size: 9px;
+    }
+  
+    .timeInput input:first-child {
+      width: 15px;
+    }
+  
+    .timeInput input:last-child {
+      width: 25px;
+    }
+  
+    .resultRow {
+      grid-template-columns: 42px minmax(0, 1fr);
+      gap: 6px;
+    }
+  
+    .lineupCards {
+      gap: 5px;
+    }
+  
+    .carCard {
+      grid-template-columns: 40px repeat(6, minmax(0, 1fr)) 25px;
+      grid-template-rows: 24px repeat(4, minmax(18px, 1fr)) 34px 23px 23px;
+    }
+  
+    .carClass {
+      font-size: 15px;
+    }
+  
+    .carNameRow {
+      padding-inline: 4px;
+    }
+  
+    .carIdentity strong,
+    .carStatus strong {
+      font-size: 9px;
+    }
+  
+    .carTimeRow {
+      padding-inline: 4px;
+    }
+  
+    .carTimeRow strong {
+      font-size: 8px;
+    }
   }
-
-  .trackTitle strong {
-    font-size: 10px;
+  
+  
+  /* =========================================================
+     PHONE AND SMALL TABLET
+     ========================================================= */
+  
+  @media (max-width: 680px) {
+    .header {
+      gap: 10px;
+      padding-bottom: 16px;
+    }
+  
+    .brandMark {
+      width: 66px;
+      height: 66px;
+      flex-basis: 66px;
+    }
+  
+    .brandCopy h1 {
+      font-size: 28px;
+    }
+  
+    .brandCopy>p:last-child {
+      max-width: 250px;
+      font-size: 10px;
+    }
+  
+    .adminLink {
+      padding: 8px;
+      font-size: 8px;
+    }
+  
+    .sectionHeading {
+      margin-top: 20px;
+    }
+  
+    .sectionHeading h2 {
+      font-size: 13px;
+    }
+  
+    .sectionHeading>p {
+      font-size: 8px;
+    }
+  
+    /* Track selection */
+  
+    .trackGrid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+    }
+  
+    .trackCard {
+      grid-template-rows: 42px auto auto;
+    }
+  
+    .trackMapLogo {
+      width: 26px;
+      height: 26px;
+      font-size: 8px;
+    }
+  
+    .trackTitle strong {
+      font-size: 8px;
+    }
+  
+    .trackTitle small {
+      font-size: 6px;
+    }
+  
+    .trackArtwork strong {
+      font-size: 7px;
+    }
+  
+    .timeInput {
+      gap: 0;
+    }
+  
+    .timeInput input {
+      width: 16px;
+      padding: 3px 0;
+      font-size: 8px;
+    }
+  
+    .timeInput input:first-child {
+      width: 12px;
+    }
+  
+    .timeInput input:last-child {
+      width: 21px;
+    }
+  
+    .targetLabel {
+      font-size: 9px;
+    }
+  
+    .clearTrack {
+      font-size: 6px;
+    }
+  
+    /* Result cards */
+  
+    .resultRow {
+      grid-template-columns: 30px minmax(0, 1fr);
+      gap: 4px;
+    }
+  
+    .rankLabel strong {
+      font-size: 15px;
+    }
+  
+    .lineupCards {
+      gap: 3px;
+    }
+  
+    .carCard {
+      grid-template-columns: 29px repeat(6, minmax(0, 1fr)) 21px;
+      grid-template-rows: 19px repeat(4, minmax(13px, 1fr)) 28px 19px 19px;
+    }
+  
+    .carClass {
+      font-size: 15px;
+    }
+  
+    .starCell {
+      font-size: 7px;
+    }
+  
+    .evoColumn {
+      gap: 1px;
+      padding: 1px;
+    }
+  
+    .carNameRow {
+      gap: 2px;
+      padding: 2px;
+    }
+  
+    .carIdentity small {
+      font-size: 6px;
+    }
+  
+    .carIdentity strong,
+    .carStatus strong {
+      font-size: 7px;
+    }
+  
+    .carStatus small {
+      font-size: 5px;
+    }
+  
+    .carTimeRow {
+      padding: 2px;
+    }
+  
+    .carTimeRow span {
+      font-size: 5px;
+    }
+  
+    .carTimeRow strong {
+      font-size: 6px;
+    }
+  
+    .defaultBadge {
+      top: 21px;
+      left: 2px;
+      font-size: 5px;
+      padding: 2px;
+    }
+  
+    .disableCarButton {
+      font-size: 5px;
+      padding: 1px 2px;
+    }
+  
+    .tieSelector span {
+      font-size: 5px;
+    }
+  
+    .tieSelector select {
+      padding: 3px;
+      font-size: 7px;
+    }
+  
+    /* Track picker */
+  
+    .mapGroup {
+      grid-template-columns: 74px minmax(0, 1fr);
+      gap: 7px;
+    }
+  
+    .mapGroupIdentity img,
+    .mapInitial {
+      width: 44px;
+      height: 44px;
+    }
+  
+    .mapGroupIdentity strong {
+      font-size: 8px;
+    }
+  
+    .mapTrackGrid {
+      gap: 5px;
+    }
+  
+    .pickerTrack {
+      min-height: 38px;
+      padding: 6px;
+    }
+  
+    .pickerTrack span {
+      font-size: 9px;
+    }
+  
+    /* Modal */
+  
+    .modalBackdrop {
+      padding: 10px;
+    }
+  
+    .pickerModal {
+      max-height: 90dvh;
+      padding: 12px;
+    }
+  
+    .modalHeader h2 {
+      font-size: 17px;
+    }
   }
-
-  .trackTitle small {
-    font-size: 7px;
+  
+  
+  /* =========================================================
+     PORTRAIT: VERTICAL LINEUP
+     ========================================================= */
+  
+  @media (max-width: 1050px) and (orientation: portrait) {
+    .resultRow {
+      display: block;
+      min-height: 0;
+    }
+  
+    .lineupCards {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      width: 100%;
+      min-width: 0;
+      gap: 12px;
+    }
+  
+    .trackColumn {
+      min-width: 0;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(117, 154, 255, .2);
+    }
+  
+    .resultTrackName {
+      font-size: 12px;
+    }
+  
+    .trackColumn .resultCarWrap {
+      width: 100%;
+    }
+  
+    .carCard {
+      height: 250px;
+      min-height: 250px;
+    }
+  
+    .tieSelector span {
+      font-size: 8px;
+    }
+  
+    .tieSelector select {
+      padding: 8px;
+      font-size: 11px;
+    }
+  
+    .disableCarButton {
+      font-size: 8px;
+      padding: 3px 5px;
+    }
   }
-
-  .timeInput input {
-    width: 20px;
-    font-size: 9px;
+  
+  
+  /* =========================================================
+     LANDSCAPE: FIVE-COLUMN LINEUP WITH HORIZONTAL SCROLL
+     ========================================================= */
+  
+  @media (max-width: 1050px) and (orientation: landscape) {
+    .resultRow {
+      display: block;
+      min-height: 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(117, 154, 255, .65) rgba(4, 8, 35, .35);
+    }
+  
+    .lineupCards {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(170px, 1fr));
+      width: 100%;
+      min-width: 900px;
+      gap: 9px;
+    }
+  
+    .trackColumn {
+      min-width: 0;
+    }
+  
+    .carCard {
+      height: 250px;
+      min-height: 250px;
+    }
   }
-
-  .timeInput input:first-child {
-    width: 15px;
-  }
-
-  .timeInput input:last-child {
-    width: 25px;
-  }
-
-  .resultRow {
-    grid-template-columns: 42px minmax(0, 1fr);
-    gap: 6px;
-  }
-
-  .lineupCards {
-    gap: 5px;
-  }
-
-  .carCard {
-    grid-template-columns: 40px repeat(6, minmax(0, 1fr)) 25px;
-    grid-template-rows: 24px repeat(4, minmax(18px, 1fr)) 34px 23px 23px;
-  }
-
-  .carClass {
-    font-size: 15px;
-  }
-
-  .carNameRow {
-    padding-inline: 4px;
-  }
-
-  .carIdentity strong, .carStatus strong {
-    font-size: 9px;
-  }
-
-  .carTimeRow {
-    padding-inline: 4px;
-  }
-
-  .carTimeRow strong {
-    font-size: 8px;
-  }
-}
-
-@media (max-width: 680px) {
-  .header {
-    gap: 10px;
-    padding-bottom: 16px;
-  }
-
-  .brandMark {
-    width: 66px;
-    height: 66px;
-    flex-basis: 66px;
-  }
-
-  .brandCopy h1 {
-    font-size: 28px;
-  }
-
-  .brandCopy>p:last-child {
-    max-width: 250px;
-    font-size: 10px;
-  }
-
-  .adminLink {
-    padding: 8px;
-    font-size: 8px;
-  }
-
-  .sectionHeading {
-    margin-top: 20px;
-  }
-
-  .sectionHeading h2 {
-    font-size: 13px;
-  }
-
-  .sectionHeading>p {
-    font-size: 8px;
-  }
-
-  .trackGrid {
-    gap: 5px;
-  }
-
-  .trackCard {
-    grid-template-rows: 42px repeat(3, minmax(24px, 1fr)) 60px;
-  }
-
-  .trackMapLogo {
-    width: 26px;
-    height: 26px;
-    font-size: 8px;
-  }
-
-  .trackTitle strong {
-    font-size: 8px;
-  }
-
-  .trackTitle small {
-    font-size: 6px;
-  }
-
-  .trackArtwork strong {
-    font-size: 7px;
-  }
-
-  .timeInput {
-    gap: 0;
-  }
-
-  .timeInput input {
-    width: 16px;
-    padding: 3px 0;
-    font-size: 8px;
-  }
-
-  .timeInput input:first-child {
-    width: 12px;
-  }
-
-  .timeInput input:last-child {
-    width: 21px;
-  }
-
-  .targetLabel {
-    font-size: 6px;
-  }
-
-  .clearTrack {
-    font-size: 6px;
-  }
-
-  .resultRow {
-    grid-template-columns: 30px minmax(0, 1fr);
-    gap: 4px;
-  }
-
-  .rankLabel strong {
-    font-size: 15px;
-  }
-
-  .lineupCards {
-    gap: 3px;
-  }
-
-  .carCard {
-    grid-template-columns: 29px repeat(6, minmax(0, 1fr)) 21px;
-    grid-template-rows: 19px repeat(4, minmax(13px, 1fr)) 28px 19px 19px;
-  }
-
-  .carClass {
-    font-size: 15px;
-  }
-
-  .starCell {
-    font-size: 7px;
-  }
-
-  .evoColumn {
-    gap: 1px;
-    padding: 1px;
-  }
-
-  .carNameRow {
-    gap: 2px;
-    padding: 2px;
-  }
-
-  .carIdentity small {
-    font-size: 6px;
-  }
-
-  .carIdentity strong, .carStatus strong {
-    font-size: 7px;
-  }
-
-  .carStatus small {
-    font-size: 5px;
-  }
-
-  .carTimeRow {
-    padding: 2px;
-  }
-
-  .carTimeRow span {
-    font-size: 5px;
-  }
-
-  .carTimeRow strong {
-    font-size: 6px;
-  }
-
-  .defaultBadge {
-    top: 21px;
-    left: 2px;
-    font-size: 5px;
-    padding: 2px;
-  }
-
-  .disableCarButton {
-    font-size: 5px;
-    padding: 1px 2px;
-  }
-
-  .tieSelector span {
-    font-size: 5px;
-  }
-
-  .tieSelector select {
-    padding: 3px;
-    font-size: 7px;
-  }
-
-  .mapGroup {
-    grid-template-columns: 74px minmax(0, 1fr);
-    gap: 7px;
-  }
-
-  .mapGroupIdentity img, .mapInitial {
-    width: 44px;
-    height: 44px;
-  }
-
-  .mapGroupIdentity strong {
-    font-size: 8px;
-  }
-
-  .mapTrackGrid {
-    gap: 5px;
-  }
-
-  .pickerTrack {
-    min-height: 38px;
-    padding: 6px;
-  }
-
-  .pickerTrack span {
-    font-size: 9px;
-  }
-}
+  
