@@ -97,6 +97,28 @@ function getProgressionLabel(candidate: PublicOptimizerCandidate): string {
   return fixed;
 }
 
+function getGarageStarLevel(candidate: PublicOptimizerCandidate): number {
+  const configuration = candidate.configuration;
+
+  switch (configuration.fixedProgression) {
+    case "STOCK":
+      return 1;
+
+    case "STAR":
+      return configuration.starLevel ?? 1;
+
+    case "MAX":
+    case "GOLD":
+      return configuration.car.maxStarLevel;
+  }
+}
+
+function toggleGarageFilter<T>(current: T[], value: T): T[] {
+  return current.includes(value)
+    ? current.filter((item) => item !== value)
+    : [...current, value];
+}
+
 function emptySlots(): TrackSlot[] {
   return Array.from({ length: SLOT_COUNT }, () => ({
     trackId: null,
@@ -735,8 +757,10 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
     }
   }, [availabilitySnapshot]);
   const [showAvailability, setShowAvailability] = useState(false);
-  const [showFixedProgressions, setShowFixedProgressions] = useState(true);
-  const [showNonFixedProgressions, setShowNonFixedProgressions] = useState(true);
+  const [selectedGarageClasses, setSelectedGarageClasses] = useState<CarClass[]>([]);
+  const [selectedGarageStars, setSelectedGarageStars] = useState<number[]>([]);
+  const [selectedGarageExtensions, setSelectedGarageExtensions] = useState<("OC" | "EVO")[]>([]);
+  const [garageSearch, setGarageSearch] = useState("");
   const [selectedMembers, setSelectedMembers] = useState<SelectedMemberState>({});
   const [resultHeight, setResultHeight] = useState<number | null>(null);
   const firstResultRef = useRef<HTMLDivElement>(null);
@@ -974,9 +998,105 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                 <h2 id="availability-title">MY GARAGE AVAILABILITY</h2>
                 <p>Choose which cars and fixed progression levels are available to the lineup optimizer.</p>
               </div>
-              <div className={availabilityStyles.availabilityFilters} aria-label="Configuration progression filters">
-                <button type="button" aria-pressed={showFixedProgressions} className={showFixedProgressions ? availabilityStyles.filterActive : ""} onClick={() => setShowFixedProgressions((value) => !value)}>STOCK - STARS - MAX - GOLD</button>
-                <button type="button" aria-pressed={showNonFixedProgressions} className={showNonFixedProgressions ? availabilityStyles.filterActive : ""} onClick={() => setShowNonFixedProgressions((value) => !value)}>OC - EVO</button>
+              <div className={availabilityStyles.garageFilterRows}>
+
+                <div className={availabilityStyles.garageSearch}>
+                  <input
+                    type="search"
+                    value={garageSearch}
+                    onChange={(event) => setGarageSearch(event.target.value)}
+                    placeholder="SEARCH CAR BRAND OR NAME..."
+                    aria-label="Search cars by brand or name"
+                  />
+
+                  {garageSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setGarageSearch("")}
+                      aria-label="Clear search"
+                    >
+                      clear
+                    </button>
+                  )}
+                </div>
+
+                <div className={availabilityStyles.garageFilterRow}>
+                  <span className={availabilityStyles.garageFilterLabel}>CLASS</span>
+
+                  <div className={availabilityStyles.garageFilterOptions}>
+                    {(["D", "C", "B", "A", "S"] as CarClass[]).map((carClass) => (
+                      <button
+                        key={carClass}
+                        type="button"
+                        aria-pressed={selectedGarageClasses.includes(carClass)}
+                        className={
+                          selectedGarageClasses.includes(carClass)
+                            ? availabilityStyles.filterActive
+                            : ""
+                        }
+                        onClick={() =>
+                          setSelectedGarageClasses((current) =>
+                            toggleGarageFilter(current, carClass)
+                          )
+                        }
+                      >
+                        {carClass}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className={availabilityStyles.garageFilterRow}>
+                  <span className={availabilityStyles.garageFilterLabel}>STAR</span>
+
+                  <div className={availabilityStyles.garageFilterOptions}>
+                    {[1, 2, 3, 4, 5, 6].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        aria-pressed={selectedGarageStars.includes(star)}
+                        className={
+                          selectedGarageStars.includes(star)
+                            ? availabilityStyles.filterActive
+                            : ""
+                        }
+                        onClick={() =>
+                          setSelectedGarageStars((current) =>
+                            toggleGarageFilter(current, star)
+                          )
+                        }
+                      >
+                        {star}★
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className={availabilityStyles.garageFilterRow}>
+                  <span className={availabilityStyles.garageFilterLabel}>EXTENSION</span>
+
+                  <div className={availabilityStyles.garageFilterOptions}>
+                    {(["OC", "EVO"] as const).map((extension) => (
+                      <button
+                        key={extension}
+                        type="button"
+                        aria-pressed={selectedGarageExtensions.includes(extension)}
+                        className={
+                          selectedGarageExtensions.includes(extension)
+                            ? availabilityStyles.filterActive
+                            : ""
+                        }
+                        onClick={() =>
+                          setSelectedGarageExtensions((current) =>
+                            toggleGarageFilter(current, extension)
+                          )
+                        }
+                      >
+                        {extension}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
                 <button type="button" className={availabilityStyles.garageClose} onClick={() => setShowAvailability(false)} aria-label="Close garage">×</button>
             </div>
@@ -986,7 +1106,40 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
               <p className={availabilityStyles.availabilityEmpty}>NO RECORDED CAR CONFIGURATIONS ARE AVAILABLE TO MANAGE.</p>
             ) : (
               (["D", "C", "B", "A", "S"] as CarClass[]).map((carClass) => {
-                const classCars = availabilityCars.filter((item) => item.car.class === carClass);
+                const normalizedSearch = garageSearch.trim().toLowerCase();
+
+                const classCars = availabilityCars
+                  .filter((item) => item.car.class === carClass)
+                  .filter((item) => {
+                    if (!normalizedSearch) return true;
+
+                    const searchableName = `${item.car.brand} ${item.car.name}`.toLowerCase();
+                    return searchableName.includes(normalizedSearch);
+                  })
+                  .filter(
+                    (item) =>
+                      selectedGarageClasses.length === 0 ||
+                      selectedGarageClasses.includes(item.car.class)
+                  )
+                  .map((item) => ({
+                    ...item,
+                    visibleConfigurations: item.configurations.filter((candidate) => {
+                      const configuration = candidate.configuration;
+
+                      const matchesStar =
+                        selectedGarageStars.length === 0 ||
+                        selectedGarageStars.includes(getGarageStarLevel(candidate));
+
+                      const matchesExtension =
+                        selectedGarageExtensions.length === 0 ||
+                        selectedGarageExtensions.includes(
+                          configuration.nonFixedProgression as "OC" | "EVO"
+                        );
+
+                      return matchesStar && matchesExtension;
+                    }),
+                  }))
+                  .filter((item) => item.visibleConfigurations.length > 0);
                 if (classCars.length === 0) return null;
                 const maxStarLevels = [...new Set(classCars.map((item) => item.car.maxStarLevel))].sort((a, b) => a - b);
                 return (
@@ -996,12 +1149,11 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                       <div className={availabilityStyles.availabilityMaxStar} key={`${carClass}:${maxStarLevel}`}>
                         <h4>MAX {maxStarLevel}★</h4>
                         <div className={availabilityStyles.availabilityCarGrid}>
-                          {classCars.filter((item) => item.car.maxStarLevel === maxStarLevel).map(({ car, configurations }) => {
+                        {classCars
+                          .filter((item) => item.car.maxStarLevel === maxStarLevel)
+                          .map(({ car, configurations, visibleConfigurations }) => {
                             const isCarDisabled = availability.disabledCarIds.includes(car.id);
-                            const visibleConfigurations = configurations.filter((candidate) =>
-                              showFixedProgressions ||
-                              (showNonFixedProgressions && candidate.configuration.nonFixedProgression !== "NONE"),
-                            );
+
                             return (
                               <article className={`${availabilityStyles.availabilityCar} ${isCarDisabled ? availabilityStyles.availabilityCarDisabled : ""}`} key={car.id}>
                                 <div className={availabilityStyles.availabilityCarHeader}>
@@ -1026,16 +1178,27 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                                     return (
                                       <div className={availabilityStyles.availabilityConfiguration} key={configuration.id}>
                                         <span>{getProgressionLabel(candidate)}</span>
-                                        {showFixedProgressions && (
-                                          <button
-                                            type="button"
-                                            disabled={isCarDisabled}
-                                            className={!available && !hasRule ? availabilityStyles.availabilityInheritedDisabled : hasRule ? availabilityStyles.availabilityRuleActive : ""}
-                                            onClick={() => toggleFixedProgression(candidate)}
-                                          >{hasRule ? "CLEAR RULE" : available ? "DISABLE FROM HERE" : "DISABLED BY LOWER RULE"}</button>
-                                        )}
-                                        {showNonFixedProgressions && configuration.nonFixedProgression !== "NONE" && (
-                                          <small>{configuration.nonFixedProgression === "EVO" ? "EVO · FOLLOWS GOLD AVAILABILITY" : "OVERCLOCK"}</small>
+                                        <button
+                                          type="button"
+                                          disabled={isCarDisabled}
+                                          className={
+                                            !available && !hasRule
+                                              ? availabilityStyles.availabilityInheritedDisabled
+                                              : hasRule
+                                                ? availabilityStyles.availabilityRuleActive
+                                                : ""
+                                          }
+                                          onClick={() => toggleFixedProgression(candidate)}
+                                        >
+                                          {hasRule ? "CLEAR RULE" : available ? "DISABLE FROM HERE" : "DISABLED BY LOWER RULE"}
+                                        </button>
+
+                                        {configuration.nonFixedProgression !== "NONE" && (
+                                          <small>
+                                            {configuration.nonFixedProgression === "EVO"
+                                              ? "EVO · FOLLOWS GOLD AVAILABILITY"
+                                              : "OVERCLOCK"}
+                                          </small>
                                         )}
                                       </div>
                                     );
