@@ -298,7 +298,6 @@ function TrackPicker({
         </div>
         <input
           className={styles.searchInput}
-          autoFocus
           placeholder="Search maps or tracks..."
           value={search}
           onChange={(event: ChangeEvent<HTMLInputElement>) => setSearch(event.target.value)}
@@ -306,16 +305,21 @@ function TrackPicker({
         <div className={styles.pickerScroll}>
           {filteredGroups.map(({ map, tracks: mapTracks }) => (
             <div className={styles.mapGroup} key={map.id}>
-              <div className={styles.mapGroupIdentity}>
+              <div className={styles.mapItem}>
                 {map.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={map.imageUrl ?? ""} alt="" />
-                ) : <span className={styles.mapInitial}>{map.name.slice(0, 2).toUpperCase()}</span>}
+                  <img src={map.imageUrl} alt={map.name} />
+                ) : (
+                  <span className={styles.mapInitial}>
+                    {map.name.slice(0, 2).toUpperCase()}
+                  </span>
+                )}
                 <strong>{map.name}</strong>
               </div>
+            
               <div className={styles.mapTrackGrid}>
                 {mapTracks.map((track) => {
                   const disabled = selectedTrackIds.includes(track.id);
+            
                   return (
                     <button
                       key={track.id}
@@ -324,8 +328,17 @@ function TrackPicker({
                       disabled={disabled}
                       onClick={() => onSelect(track.id)}
                     >
-                      <span>{track.name}</span>
-                      {disabled && <small>ALREADY SELECTED</small>}
+                      {track.imageUrl ? (
+                        <img src={track.imageUrl} alt={track.name} />
+                      ) : (
+                        <span className={styles.trackImageFallback}>
+                          NO IMAGE
+                        </span>
+                      )}
+            
+                      <span className={styles.trackName}>{track.name}</span>
+            
+                      {disabled}
                     </button>
                   );
                 })}
@@ -587,7 +600,7 @@ function ResultRow({
     
                 <button
                   type="button"
-                  className={styles.tiePopupClose}
+                  className={styles.closeButton}
                   onClick={() => setOpenTiePackageId(null)}
                   aria-label="Close car selection"
                 >

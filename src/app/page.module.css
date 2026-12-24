@@ -969,17 +969,6 @@
   font-size: 15px;
 }
 
-.tiePopupClose {
-  width: 30px;
-  height: 30px;
-  border: 1px solid rgba(117, 154, 255, .35);
-  border-radius: 50%;
-  background: #111b3d;
-  color: white;
-  font-size: 21px;
-  cursor: pointer;
-}
-
 .tieSearch {
   width: 100%;
   min-width: 0;
@@ -1076,7 +1065,28 @@
   max-height: min(82vh, 760px);
   padding: 20px;
   border: 1px solid rgba(117, 154, 255, .65);
-  background: linear-gradient(145deg, #0b1247, #14276f);
+  border-radius: 5px;
+  background:
+  linear-gradient(
+    118deg,
+    transparent 0% 24%,
+    rgba(110, 175, 255, 0.08) 24.5%,
+    transparent 25% 58%,
+    rgba(0, 210, 255, 0.09) 58.5%,
+    transparent 59%
+  ),
+  radial-gradient(
+    ellipse 55% 45% at 52% 88%,
+    rgba(0, 175, 255, 0.55) 0%,
+    rgba(24, 108, 224, 0.25) 50%,
+    transparent 80%
+  ),
+  radial-gradient(
+    ellipse 45% 35% at 58% 22%,
+    rgba(88, 56, 175, 0.35) 0%,
+    transparent 75%
+  ),
+  linear-gradient(135deg, #163a8c 0%, #102b6e 48%, #0a1b4a 100%);
   box-shadow: 0 24px 80px rgba(0, 0, 0, .55);
 }
 
@@ -1100,20 +1110,40 @@
 }
 
 .closeButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 36px;
   height: 36px;
-  border: 1px solid rgba(117, 154, 255, .5);
-  background: rgba(4, 8, 35, .6);
-  color: #fff;
+  border: 1px solid #ff4545;
+  background: 
+    radial-gradient(rgba(255, 130, 130, 0.35) 1px, transparent 1px),
+    linear-gradient(180deg, #e80000 0%, #c80000 60%, #9e0000 100%);
+  background-size: 3px 3px, 100% 100%;
+  box-shadow: 
+    0 0 8px rgba(255, 0, 0, 0.55),
+    inset 0 0 4px rgba(255, 90, 90, 0.4);
+  color: #ffffff;
   font-size: 25px;
+  font-weight: 600;
   line-height: 1;
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.65);
+  cursor: pointer;
+}
+
+.closeButton:hover {
+  outline: 3px solid #d4d6dc;
+  box-shadow: 
+    0 0 6px rgba(255, 0, 0, 0.45),
+    inset 0 0 4px rgba(255, 90, 90, 0.4);
 }
 
 .searchInput {
   width: 100%;
   padding: 12px 14px;
   border: 1px solid rgba(117, 154, 255, .55);
-  border-radius: 0;
+  border-radius: 5px;
   outline: none;
   background: rgba(4, 8, 35, .82);
   color: #fff;
@@ -1130,72 +1160,60 @@
   margin-top: 12px;
   padding-right: 5px;
 }
-
 .mapGroup {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 10px;
   padding: 12px 0;
   border-bottom: 1px solid rgba(117, 154, 255, .22);
 }
 
-.mapGroupIdentity {
+.mapItem,
+.pickerTrack {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
   gap: 7px;
-  padding: 8px 5px;
-  background: rgba(4, 8, 35, .52);
+  padding: 9px;
+  border: 1px solid rgba(117, 154, 255, .32);
+  background: rgba(4, 8, 35, .6);
+  color: #eaf0ff;
   text-align: center;
+  border-bottom: white 3px solid;
 }
 
-.mapGroupIdentity img {
-  width: 62px;
-  height: 62px;
-  object-fit: contain;
-}
-
-.mapGroupIdentity strong {
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: .04em;
-}
-
-.mapInitial {
+.mapItem img,
+.pickerTrack img,
+.mapInitial,
+.trackImageFallback {
   display: grid;
   place-items: center;
-  width: 62px;
-  height: 62px;
-  background: rgba(54, 88, 183, .45);
-  color: #dbe6ff;
-  font-size: 20px;
-  font-weight: 1000;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background: rgba(4, 8, 35, .75);
+}
+
+.mapItem strong,
+.trackName {
+  width: 100%;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: left;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  font-style: italic;
+  font-weight: 900;
 }
 
 .mapTrackGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-content: start;
-  gap: 7px;
+  display: contents;
 }
 
 .pickerTrack {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  min-height: 44px;
-  padding: 8px 10px;
-  border: 1px solid rgba(117, 154, 255, .32);
-  background: rgba(5, 11, 48, .64);
-  color: #eaf0ff;
-  text-align: left;
-}
-
-.pickerTrack span {
-  font-size: 11px;
-  font-weight: 800;
+  cursor: pointer;
 }
 
 .pickerTrack:hover:not(:disabled) {
@@ -1209,11 +1227,34 @@
 }
 
 .pickerTrack small {
-  margin-top: 3px;
   color: #9eb5f0;
   font-size: 7px;
   font-weight: 900;
   letter-spacing: .08em;
+}
+
+.mapInitial,
+.trackImageFallback {
+  color: #dbe6ff;
+  font-size: 18px;
+  font-weight: 1000;
+}
+
+@media (max-width: 520px) {
+  .mapGroup {
+    gap: 6px;
+  }
+
+  .mapItem,
+  .pickerTrack {
+    padding: 5px;
+    gap: 5px;
+  }
+
+  .mapItem strong,
+  .trackName {
+    font-size: 9px;
+  }
 }
 
 .emptyPicker {
