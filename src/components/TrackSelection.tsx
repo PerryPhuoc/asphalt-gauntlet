@@ -944,7 +944,6 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
     <div className={styles.shell}>
       <header className={styles.header}>
         <div className={styles.brandMark}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/images/gauntlet-badge.png" alt="Asphalt Gauntlet" />
         </div>
         <div className={styles.brandCopy}>
@@ -958,97 +957,104 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
             type="button"
             aria-expanded={showAvailability}
             onClick={() => setShowAvailability((value) => !value)}
-          >{showAvailability ? "CLOSE AVAILABILITY" : "AVAILABILITY"}</button>
+          >{showAvailability ? "CLOSE GARAGE" : "GARAGE "}</button>
         </div>
       </header>
 
       {showAvailability && (
-        <section className={availabilityStyles.availabilityPanel} aria-labelledby="availability-title">
-          <div className={availabilityStyles.availabilityHeading}>
-            <div>
-              <p className={styles.eyebrow}>LOCAL BROWSER SETTINGS</p>
-              <h2 id="availability-title">MY GARAGE AVAILABILITY</h2>
-              <p>Choose which cars and fixed progression levels are available to the lineup optimizer.</p>
+        <div className={availabilityStyles.garageBackdrop} role="presentation" onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setShowAvailability(false);
+            }
+          }}>
+          <section className={availabilityStyles.availabilityPanel} role="dialog" aria-modal="true" aria-labelledby="availability-title">
+            <div className={availabilityStyles.availabilityHeading}>
+              <div>
+                <p className={styles.eyebrow}>LOCAL BROWSER SETTINGS</p>
+                <h2 id="availability-title">MY GARAGE AVAILABILITY</h2>
+                <p>Choose which cars and fixed progression levels are available to the lineup optimizer.</p>
+              </div>
+              <div className={availabilityStyles.availabilityFilters} aria-label="Configuration progression filters">
+                <button type="button" aria-pressed={showFixedProgressions} className={showFixedProgressions ? availabilityStyles.filterActive : ""} onClick={() => setShowFixedProgressions((value) => !value)}>STOCK - STARS - MAX - GOLD</button>
+                <button type="button" aria-pressed={showNonFixedProgressions} className={showNonFixedProgressions ? availabilityStyles.filterActive : ""} onClick={() => setShowNonFixedProgressions((value) => !value)}>OC - EVO</button>
+              </div>
+                <button type="button" className={availabilityStyles.garageClose} onClick={() => setShowAvailability(false)} aria-label="Close garage">×</button>
             </div>
-            <div className={availabilityStyles.availabilityFilters} aria-label="Configuration progression filters">
-              <button type="button" aria-pressed={showFixedProgressions} className={showFixedProgressions ? availabilityStyles.filterActive : ""} onClick={() => setShowFixedProgressions((value) => !value)}>FIXED PROGRESSION</button>
-              <button type="button" aria-pressed={showNonFixedProgressions} className={showNonFixedProgressions ? availabilityStyles.filterActive : ""} onClick={() => setShowNonFixedProgressions((value) => !value)}>NON-FIXED PROGRESSION</button>
-            </div>
-          </div>
-          {!availabilityLoaded ? (
-            <p className={availabilityStyles.availabilityEmpty}>LOADING SAVED AVAILABILITY...</p>
-          ) : availabilityCars.length === 0 ? (
-            <p className={availabilityStyles.availabilityEmpty}>NO RECORDED CAR CONFIGURATIONS ARE AVAILABLE TO MANAGE.</p>
-          ) : (
-            (["D", "C", "B", "A", "S"] as CarClass[]).map((carClass) => {
-              const classCars = availabilityCars.filter((item) => item.car.class === carClass);
-              if (classCars.length === 0) return null;
-              const maxStarLevels = [...new Set(classCars.map((item) => item.car.maxStarLevel))].sort((a, b) => a - b);
-              return (
-                <div className={availabilityStyles.availabilityClass} key={carClass}>
-                  <h3>{CLASS_LABELS[carClass]}</h3>
-                  {maxStarLevels.map((maxStarLevel) => (
-                    <div className={availabilityStyles.availabilityMaxStar} key={`${carClass}:${maxStarLevel}`}>
-                      <h4>MAX {maxStarLevel}★</h4>
-                      <div className={availabilityStyles.availabilityCarGrid}>
-                        {classCars.filter((item) => item.car.maxStarLevel === maxStarLevel).map(({ car, configurations }) => {
-                          const isCarDisabled = availability.disabledCarIds.includes(car.id);
-                          const visibleConfigurations = configurations.filter((candidate) =>
-                            showFixedProgressions ||
-                            (showNonFixedProgressions && candidate.configuration.nonFixedProgression !== "NONE"),
-                          );
-                          return (
-                            <article className={`${availabilityStyles.availabilityCar} ${isCarDisabled ? availabilityStyles.availabilityCarDisabled : ""}`} key={car.id}>
-                              <div className={availabilityStyles.availabilityCarHeader}>
-                                <strong>{car.brand} {car.name}</strong>
-                                <button type="button" onClick={() => isCarDisabled ? enableCar(car.id) : disableCar(car.id)}>
-                                  {isCarDisabled ? "RE-ENABLE CAR" : "DISABLE CAR"}
-                                </button>
-                              </div>
-                              <div className={availabilityStyles.availabilityCardPreview}>
-                                <CarCard candidate={configurations[0]} isDefault={false} compact className={availabilityStyles.availabilityCompactCard} />
-                              </div>
-                              <div className={availabilityStyles.availabilityConfigurations}>
-                                {visibleConfigurations.map((candidate) => {
-                                  const configuration = candidate.configuration;
-                                  const hasRule = availability.disabledProgressions.some((item) =>
-                                    item.carId === car.id && item.fixedProgression === configuration.fixedProgression &&
-                                    (configuration.fixedProgression !== "STAR" || item.starLevel === (configuration.starLevel ?? 1)),
-                                  );
-                                  const available = applyAvailability(
-                                    [candidate as PublicOptimizerCandidate & AvailabilityCandidate], availability,
-                                  )[0]?.isAvailable ?? false;
-                                  return (
-                                    <div className={availabilityStyles.availabilityConfiguration} key={configuration.id}>
-                                      <span>{getProgressionLabel(candidate)}</span>
-                                      {showFixedProgressions && (
-                                        <button
-                                          type="button"
-                                          disabled={isCarDisabled}
-                                          className={!available && !hasRule ? availabilityStyles.availabilityInheritedDisabled : hasRule ? availabilityStyles.availabilityRuleActive : ""}
-                                          onClick={() => toggleFixedProgression(candidate)}
-                                        >{hasRule ? "CLEAR RULE" : available ? "DISABLE FROM HERE" : "DISABLED BY LOWER RULE"}</button>
-                                      )}
-                                      {showNonFixedProgressions && configuration.nonFixedProgression !== "NONE" && (
-                                        <small>{configuration.nonFixedProgression === "EVO" ? "EVO · FOLLOWS GOLD AVAILABILITY" : "OVERCLOCK"}</small>
-                                      )}
-                                    </div>
-                                  );
-                                })}
-                                {visibleConfigurations.length === 0 && <small className={availabilityStyles.availabilityNoConfigs}>No configurations in this filter.</small>}
-                              </div>
-                            </article>
-                          );
-                        })}
+            {!availabilityLoaded ? (
+              <p className={availabilityStyles.availabilityEmpty}>LOADING SAVED AVAILABILITY...</p>
+            ) : availabilityCars.length === 0 ? (
+              <p className={availabilityStyles.availabilityEmpty}>NO RECORDED CAR CONFIGURATIONS ARE AVAILABLE TO MANAGE.</p>
+            ) : (
+              (["D", "C", "B", "A", "S"] as CarClass[]).map((carClass) => {
+                const classCars = availabilityCars.filter((item) => item.car.class === carClass);
+                if (classCars.length === 0) return null;
+                const maxStarLevels = [...new Set(classCars.map((item) => item.car.maxStarLevel))].sort((a, b) => a - b);
+                return (
+                  <div className={availabilityStyles.availabilityClass} key={carClass}>
+                    <h3>{CLASS_LABELS[carClass]}</h3>
+                    {maxStarLevels.map((maxStarLevel) => (
+                      <div className={availabilityStyles.availabilityMaxStar} key={`${carClass}:${maxStarLevel}`}>
+                        <h4>MAX {maxStarLevel}★</h4>
+                        <div className={availabilityStyles.availabilityCarGrid}>
+                          {classCars.filter((item) => item.car.maxStarLevel === maxStarLevel).map(({ car, configurations }) => {
+                            const isCarDisabled = availability.disabledCarIds.includes(car.id);
+                            const visibleConfigurations = configurations.filter((candidate) =>
+                              showFixedProgressions ||
+                              (showNonFixedProgressions && candidate.configuration.nonFixedProgression !== "NONE"),
+                            );
+                            return (
+                              <article className={`${availabilityStyles.availabilityCar} ${isCarDisabled ? availabilityStyles.availabilityCarDisabled : ""}`} key={car.id}>
+                                <div className={availabilityStyles.availabilityCarHeader}>
+                                  <strong>{car.brand} {car.name}</strong>
+                                  <button type="button" onClick={() => isCarDisabled ? enableCar(car.id) : disableCar(car.id)}>
+                                    {isCarDisabled ? "RE-ENABLE CAR" : "DISABLE CAR"}
+                                  </button>
+                                </div>
+                                <div className={availabilityStyles.availabilityCardPreview}>
+                                  <CarCard candidate={configurations[0]} isDefault={false} compact className={availabilityStyles.availabilityCompactCard} />
+                                </div>
+                                <div className={availabilityStyles.availabilityConfigurations}>
+                                  {visibleConfigurations.map((candidate) => {
+                                    const configuration = candidate.configuration;
+                                    const hasRule = availability.disabledProgressions.some((item) =>
+                                      item.carId === car.id && item.fixedProgression === configuration.fixedProgression &&
+                                      (configuration.fixedProgression !== "STAR" || item.starLevel === (configuration.starLevel ?? 1)),
+                                    );
+                                    const available = applyAvailability(
+                                      [candidate as PublicOptimizerCandidate & AvailabilityCandidate], availability,
+                                    )[0]?.isAvailable ?? false;
+                                    return (
+                                      <div className={availabilityStyles.availabilityConfiguration} key={configuration.id}>
+                                        <span>{getProgressionLabel(candidate)}</span>
+                                        {showFixedProgressions && (
+                                          <button
+                                            type="button"
+                                            disabled={isCarDisabled}
+                                            className={!available && !hasRule ? availabilityStyles.availabilityInheritedDisabled : hasRule ? availabilityStyles.availabilityRuleActive : ""}
+                                            onClick={() => toggleFixedProgression(candidate)}
+                                          >{hasRule ? "CLEAR RULE" : available ? "DISABLE FROM HERE" : "DISABLED BY LOWER RULE"}</button>
+                                        )}
+                                        {showNonFixedProgressions && configuration.nonFixedProgression !== "NONE" && (
+                                          <small>{configuration.nonFixedProgression === "EVO" ? "EVO · FOLLOWS GOLD AVAILABILITY" : "OVERCLOCK"}</small>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                  {visibleConfigurations.length === 0 && <small className={availabilityStyles.availabilityNoConfigs}>No configurations in this filter.</small>}
+                                </div>
+                              </article>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              );
-            })
-          )}
-          <p className={availabilityStyles.availabilityFootnote}>Settings are saved only in this browser. Disabling a fixed progression also disables higher fixed progressions; Stock and OC remain unaffected by a Gold rule.</p>
-        </section>
+                    ))}
+                  </div>
+                );
+              })
+            )}
+            <p className={availabilityStyles.availabilityFootnote}>Settings are saved only in this browser. Disabling a fixed progression also disables higher fixed progressions; Stock and OC remain unaffected by a Gold rule.</p>
+          </section>
+        </div>
       )}
 
       <section className={styles.trackSection} aria-labelledby="track-section-title">
