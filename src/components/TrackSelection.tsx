@@ -1140,7 +1140,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                     {showGarageFilters && (
                       <div className={availabilityStyles.garageFilterRows}>
                         <div className={availabilityStyles.garageFilterRow}>
-                          <span className={availabilityStyles.garageFilterLabel}>CLASS</span>
+                          <span className={availabilityStyles.garageFilterLabel}>CLASSES</span>
 
                           <div className={availabilityStyles.garageFilterOptions}>
                             {(["D", "C", "B", "A", "S"] as CarClass[]).map((carClass) => (
@@ -1166,7 +1166,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                         </div>
 
                         <div className={availabilityStyles.garageFilterRow}>
-                          <span className={availabilityStyles.garageFilterLabel}>STAR</span>
+                          <span className={availabilityStyles.garageFilterLabel}>STARS</span>
 
                           <div className={availabilityStyles.garageFilterOptions}>
                             {[1, 2, 3, 4, 5, 6].map((star) => (
@@ -1192,7 +1192,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                         </div>
 
                         <div className={availabilityStyles.garageFilterRow}>
-                          <span className={availabilityStyles.garageFilterLabel}>EXTENSION</span>
+                          <span className={availabilityStyles.garageFilterLabel}>EXTENSIONS</span>
 
                           <div className={availabilityStyles.garageFilterOptions}>
                             {(["OC", "EVO"] as const).map((extension) => (
@@ -1292,14 +1292,14 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                       }
                     }}
                   >
-                    {visibleConfigurations.map(({
+                    {visibleConfigurations.flatMap(({
                       car,
                       candidate,
                       isFirstVisibleConfiguration,
-                    }) => {
+                    }, index) => {
                       const configuration = candidate.configuration;
                       const isCarDisabled = availability.disabledCarIds.includes(car.id);
-              
+
                       const hasRule = availability.disabledProgressions.some((item) =>
                         item.carId === car.id &&
                         item.fixedProgression === configuration.fixedProgression &&
@@ -1308,14 +1308,29 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                           item.starLevel === (configuration.starLevel ?? 1)
                         )
                       );
-              
+
                       const available =
                         applyAvailability(
                           [candidate as PublicOptimizerCandidate & AvailabilityCandidate],
                           availability
                         )[0]?.isAvailable ?? false;
-              
-                      return (
+
+                      const previousClass = visibleConfigurations[index - 1]?.car.class;
+                      const showSeparator = index > 0 && previousClass !== car.class;
+
+                      return [
+                        ...(showSeparator
+                          ? [
+                              <div
+                                key={`class-separator-${configuration.id}`}
+                                className={availabilityStyles.garageClassSeparator}
+                                aria-label={`${car.class} class`}
+                              >
+                                <span>━ CLASS {car.class} ━</span>
+                              </div>,
+                            ]
+                          : []),
+
                         <div
                           className={`${availabilityStyles.availabilityGarageCard} ${
                             isCarDisabled
@@ -1330,7 +1345,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                             compact
                             className={availabilityStyles.availabilityCompactCard}
                           />
-              
+
                           <div className={availabilityStyles.availabilityGarageCardActions}>
                             <button
                               type="button"
@@ -1350,7 +1365,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                                   ? "DISABLE FROM HERE"
                                   : "DISABLED BY LOWER RULE"}
                             </button>
-              
+
                             {isFirstVisibleConfiguration && (
                               <button
                                 type="button"
@@ -1364,8 +1379,8 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                               </button>
                             )}
                           </div>
-                        </div>
-                      );
+                        </div>,
+                      ];
                     })}
                   </div>
                 );
