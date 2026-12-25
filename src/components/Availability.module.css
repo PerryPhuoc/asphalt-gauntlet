@@ -30,26 +30,29 @@
   border: 1px solid rgba(117,154,255,.65);
   border-radius: 5px;
   background:
-    linear-gradient(
-      118deg,
-      transparent 0% 24%,
-      rgba(110, 175, 255, 0.08) 24.5%,
-      transparent 25% 58%,
-      rgba(0, 210, 255, 0.09) 58.5%,
-      transparent 59%
-    ),
-    radial-gradient(
-      ellipse 55% 45% at 52% 88%,
-      rgba(0, 175, 255, 0.55) 0%,
-      rgba(24, 108, 224, 0.25) 50%,
-      transparent 80%
-    ),
-    radial-gradient(
-      ellipse 45% 35% at 58% 22%,
-      rgba(88, 56, 175, 0.35) 0%,
-      transparent 75%
-    ),
-    linear-gradient(135deg, #163a8c 0%, #102b6e 48%, #0a1b4a 100%);
+  linear-gradient(
+    114deg,
+    transparent 0% 18%,
+    rgba(122, 75, 245, 0.135) 18.2% 33%,
+    transparent 33.2% 49%,
+    rgba(136, 86, 250, 0.115) 49.2% 62%,
+    transparent 62.2% 76%,
+    rgba(105, 58, 228, 0.085) 76.2% 88%,
+    transparent 88.2%
+  ),
+  radial-gradient(
+    ellipse 60% 50% at 50% 85%,
+    rgba(104, 58, 228, 0.42) 0%,
+    rgba(68, 31, 175, 0.21) 55%,
+    transparent 85%
+  ),
+  radial-gradient(
+    ellipse 50% 40% at 15% 18%,
+    rgba(126, 76, 242, 0.33) 0%,
+    transparent 75%
+  ),
+  linear-gradient(135deg, #4d20bb 0%, #39169a 50%, #220b63 100%);
+
   box-shadow:
     0 0 30px rgba(70,120,245,.16),
     0 24px 80px rgba(0,0,0,.75);
