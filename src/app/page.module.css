@@ -1067,29 +1067,31 @@
   width: min(900px, 100%);
   max-height: min(82vh, 760px);
   padding: 20px;
-  border: 1px solid rgba(117, 154, 255, .65);
   border-radius: 5px;
   background:
   linear-gradient(
-    118deg,
-    transparent 0% 24%,
-    rgba(110, 175, 255, 0.08) 24.5%,
-    transparent 25% 58%,
-    rgba(0, 210, 255, 0.09) 58.5%,
-    transparent 59%
+    114deg,
+    transparent 0% 18%,
+    rgba(215, 220, 232, 0.08) 18.2% 33%,
+    transparent 33.2% 49%,
+    rgba(225, 230, 240, 0.07) 49.2% 62%,
+    transparent 62.2% 76%,
+    rgba(195, 202, 216, 0.05) 76.2% 88%,
+    transparent 88.2%
   ),
   radial-gradient(
-    ellipse 55% 45% at 52% 88%,
-    rgba(0, 175, 255, 0.55) 0%,
-    rgba(24, 108, 224, 0.25) 50%,
-    transparent 80%
+    ellipse 60% 50% at 50% 85%,
+    rgba(175, 182, 198, 0.24) 0%,
+    rgba(120, 126, 140, 0.12) 55%,
+    transparent 85%
   ),
   radial-gradient(
-    ellipse 45% 35% at 58% 22%,
-    rgba(88, 56, 175, 0.35) 0%,
+    ellipse 50% 40% at 15% 18%,
+    rgba(195, 202, 218, 0.18) 0%,
     transparent 75%
   ),
-  linear-gradient(135deg, #163a8c 0%, #102b6e 48%, #0a1b4a 100%);
+  linear-gradient(135deg, #4b4f58 0%, #373a42 50%, #212329 100%);
+
   box-shadow: 0 24px 80px rgba(0, 0, 0, .55);
 }
 
@@ -1110,6 +1112,7 @@
 
 .modalHeader .eyebrow {
   margin-bottom: 4px;
+  color: white;
 }
 
 .closeButton {
@@ -1145,16 +1148,17 @@
 .searchInput {
   width: 100%;
   padding: 12px 14px;
-  border: 1px solid rgba(117, 154, 255, .55);
   border-radius: 5px;
-  outline: none;
-  background: rgba(4, 8, 35, .82);
+  background: black;
   color: #fff;
   font-size: 13px;
 }
 
 .searchInput:focus {
-  border-color: #b5caff;
+  outline: 3px solid #d4d6dc;
+  box-shadow: 
+    0 0 6px rgba(255, 0, 0, 0.45),
+    inset 0 0 4px rgba(255, 90, 90, 0.4);
 }
 
 .pickerScroll {
@@ -1162,6 +1166,7 @@
   overflow-y: auto;
   margin-top: 12px;
   padding-right: 5px;
+  scrollbar-width: none;
 }
 .mapGroup {
   display: grid;
@@ -1220,13 +1225,16 @@
 }
 
 .pickerTrack:hover:not(:disabled) {
-  border-color: #b7ccff;
-  background: rgba(55, 91, 191, .35);
+  outline: 3px solid #d4d6dc;
+  box-shadow: 
+    0 0 6px rgba(255, 0, 0, 0.45),
+    inset 0 0 4px rgba(255, 90, 90, 0.4);
 }
 
 .pickerTrack:disabled {
   cursor: not-allowed;
-  opacity: .38;
+  background-color: white;
+  color: black;
 }
 
 .pickerTrack small {
