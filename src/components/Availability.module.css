@@ -28,6 +28,7 @@
   overflow: hidden;
 
   border: 1px solid rgba(117,154,255,.65);
+  border-radius: 5px;
   background:
     linear-gradient(
       118deg,
@@ -185,6 +186,7 @@
 
   padding: 8px;
   border: 1px solid rgba(117, 154, 255, .3);
+  border-radius: 5px;
   background: rgba(17, 27, 92, .48);
 }
 
@@ -210,6 +212,7 @@
   padding: 6px 7px;
 
   border: 1px solid rgba(117, 154, 255, .35);
+  border-radius: 5px;
   background: rgba(4, 8, 35, .7);
   color: #dce6ff;
 
@@ -221,12 +224,15 @@
 
 .availabilityGarageCardActions button:hover:not(:disabled) {
   border-color: #a9c1ff;
-  background: rgba(70, 120, 245, .3);
+  background: rgb(255, 255, 255);
+  color: black;
+  opacity: 1;
 }
 
 .availabilityGarageCardActions button:disabled {
-  opacity: .45;
+  opacity: .35;
   cursor: not-allowed;
+  background-color: red;
 }
 
 .availabilityMaxStar { margin: 12px 0 0; }
