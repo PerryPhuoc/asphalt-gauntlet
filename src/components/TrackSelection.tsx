@@ -229,7 +229,7 @@ function getConfigurationStatus(candidate: PublicOptimizerCandidate): string {
   if (configuration.nonFixedProgression === "EVO") return "EVO";
   if (configuration.fixedProgression === "STOCK") return "STOCK";
   if (configuration.fixedProgression === "STAR") {
-    return `${configuration.starLevel ?? 1}★ UPGRADED`;
+    return `${configuration.starLevel ?? 1}★ FULL`;
   }
   return "MAX";
 }
