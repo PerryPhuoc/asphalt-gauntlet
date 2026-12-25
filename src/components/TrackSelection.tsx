@@ -97,6 +97,51 @@ function getProgressionLabel(candidate: PublicOptimizerCandidate): string {
   return fixed;
 }
 
+function compareGarageConfigurations(
+  a: PublicOptimizerCandidate,
+  b: PublicOptimizerCandidate
+): number {
+  const getSortKey = (candidate: PublicOptimizerCandidate) => {
+    const configuration = candidate.configuration;
+
+    // EVO always appears at the end.
+    if (configuration.nonFixedProgression === "EVO") {
+      return [4, 0, 0];
+    }
+
+    const progressionOrder = {
+      STOCK: 0,
+      STAR: 1,
+      MAX: 2,
+      GOLD: 3,
+    } as const;
+
+    const baseOrder = progressionOrder[configuration.fixedProgression];
+
+    const starLevel =
+      configuration.fixedProgression === "STAR"
+        ? configuration.starLevel ?? 1
+        : 0;
+
+    // OC follows its corresponding base progression.
+    const extensionOrder =
+      configuration.nonFixedProgression === "OC" ? 1 : 0;
+
+    return [baseOrder, starLevel, extensionOrder];
+  };
+
+  const keyA = getSortKey(a);
+  const keyB = getSortKey(b);
+
+  for (let i = 0; i < keyA.length; i++) {
+    if (keyA[i] !== keyB[i]) {
+      return keyA[i] - keyB[i];
+    }
+  }
+
+  return 0;
+}
+
 function getGarageStarLevel(candidate: PublicOptimizerCandidate): number {
   const configuration = candidate.configuration;
 
@@ -764,6 +809,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
   const [selectedMembers, setSelectedMembers] = useState<SelectedMemberState>({});
   const [resultHeight, setResultHeight] = useState<number | null>(null);
   const firstResultRef = useRef<HTMLDivElement>(null);
+  const garageScrollRef = useRef<HTMLDivElement>(null);
 
   const trackById = useMemo(() => new Map(tracks.map((track) => [track.id, track])), [tracks]);
   const availableCandidates = useMemo(() => {
@@ -779,23 +825,43 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
       car: PublicOptimizerCandidate["configuration"]["car"];
       configurations: PublicOptimizerCandidate[];
     }>();
+  
     for (const candidate of candidates) {
       const car = candidate.configuration.car;
       const existing = cars.get(car.id);
+  
       if (existing) {
-        if (!existing.configurations.some((item) => item.configuration.id === candidate.configuration.id)) {
+        if (
+          !existing.configurations.some(
+            (item) => item.configuration.id === candidate.configuration.id
+          )
+        ) {
           existing.configurations.push(candidate);
         }
       } else {
-        cars.set(car.id, { car, configurations: [candidate] });
+        cars.set(car.id, {
+          car,
+          configurations: [candidate],
+        });
       }
     }
+  
+    const classOrder: Record<CarClass, number> = {
+      D: 0,
+      C: 1,
+      B: 2,
+      A: 3,
+      S: 4,
+    };
+  
     return [...cars.values()].sort((a, b) =>
-      a.car.class.localeCompare(b.car.class) || a.car.maxStarLevel - b.car.maxStarLevel ||
-      a.car.brand.localeCompare(b.car.brand) || a.car.name.localeCompare(b.car.name),
+      classOrder[a.car.class] - classOrder[b.car.class] ||
+      a.car.maxStarLevel - b.car.maxStarLevel ||
+      a.car.brand.localeCompare(b.car.brand) ||
+      a.car.name.localeCompare(b.car.name)
     );
   }, [candidates]);
-
+  
   const candidateById = useMemo(
     () => new Map(availableCandidates.map((candidate) => [candidate.recordId, candidate])),
     [availableCandidates],
@@ -830,6 +896,14 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
       ? trackById.get(slot.trackId)?.name ?? "UNKNOWN TRACK"
       : "SELECT TRACK",
   );
+
+  useEffect(() => {
+    if (!showAvailability) return;
+  
+    if (garageScrollRef.current) {
+      garageScrollRef.current.scrollLeft = 0;
+    }
+  }, [showAvailability, selectedGarageClasses]);
 
   useEffect(
     () =>
@@ -1105,115 +1179,149 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
             ) : availabilityCars.length === 0 ? (
               <p className={availabilityStyles.availabilityEmpty}>NO RECORDED CAR CONFIGURATIONS ARE AVAILABLE TO MANAGE.</p>
             ) : (
-              (["D", "C", "B", "A", "S"] as CarClass[]).map((carClass) => {
+              (() => {
                 const normalizedSearch = garageSearch.trim().toLowerCase();
-
-                const classCars = availabilityCars
-                  .filter((item) => item.car.class === carClass)
+              
+                const visibleConfigurations = availabilityCars
                   .filter((item) => {
-                    if (!normalizedSearch) return true;
-
-                    const searchableName = `${item.car.brand} ${item.car.name}`.toLowerCase();
-                    return searchableName.includes(normalizedSearch);
+                    if (
+                      selectedGarageClasses.length > 0 &&
+                      !selectedGarageClasses.includes(item.car.class)
+                    ) {
+                      return false;
+                    }
+              
+                    if (normalizedSearch) {
+                      const searchableName =
+                        `${item.car.brand} ${item.car.name}`.toLowerCase();
+              
+                      if (!searchableName.includes(normalizedSearch)) {
+                        return false;
+                      }
+                    }
+              
+                    return true;
                   })
-                  .filter(
-                    (item) =>
-                      selectedGarageClasses.length === 0 ||
-                      selectedGarageClasses.includes(item.car.class)
-                  )
-                  .map((item) => ({
-                    ...item,
-                    visibleConfigurations: item.configurations.filter((candidate) => {
-                      const configuration = candidate.configuration;
-
-                      const matchesStar =
-                        selectedGarageStars.length === 0 ||
-                        selectedGarageStars.includes(getGarageStarLevel(candidate));
-
-                      const matchesExtension =
-                        selectedGarageExtensions.length === 0 ||
-                        selectedGarageExtensions.includes(
-                          configuration.nonFixedProgression as "OC" | "EVO"
-                        );
-
-                      return matchesStar && matchesExtension;
-                    }),
-                  }))
-                  .filter((item) => item.visibleConfigurations.length > 0);
-                if (classCars.length === 0) return null;
-                const maxStarLevels = [...new Set(classCars.map((item) => item.car.maxStarLevel))].sort((a, b) => a - b);
+                  .flatMap(({ car, configurations }) => {
+                    const matchingConfigurations = configurations
+                      .filter((candidate) => {
+                        const configuration = candidate.configuration;
+              
+                        const matchesStar =
+                          selectedGarageStars.length === 0 ||
+                          selectedGarageStars.includes(getGarageStarLevel(candidate));
+              
+                        const matchesExtension =
+                          selectedGarageExtensions.length === 0 ||
+                          selectedGarageExtensions.includes(
+                            configuration.nonFixedProgression as "OC" | "EVO"
+                          );
+              
+                        return matchesStar && matchesExtension;
+                      })
+                      .sort(compareGarageConfigurations);
+              
+                    return matchingConfigurations.map((candidate, index) => ({
+                      car,
+                      candidate,
+                      isFirstVisibleConfiguration: index === 0,
+                    }));
+                  });
+              
                 return (
-                  <div className={availabilityStyles.availabilityClass} key={carClass}>
-                    <h3>{CLASS_LABELS[carClass]}</h3>
-                    {maxStarLevels.map((maxStarLevel) => (
-                      <div className={availabilityStyles.availabilityMaxStar} key={`${carClass}:${maxStarLevel}`}>
-                        <h4>MAX {maxStarLevel}★</h4>
-                        <div className={availabilityStyles.availabilityCarGrid}>
-                        {classCars
-                          .filter((item) => item.car.maxStarLevel === maxStarLevel)
-                          .map(({ car, configurations, visibleConfigurations }) => {
-                            const isCarDisabled = availability.disabledCarIds.includes(car.id);
-
-                            return (
-                              <article className={`${availabilityStyles.availabilityCar} ${isCarDisabled ? availabilityStyles.availabilityCarDisabled : ""}`} key={car.id}>
-                                <div className={availabilityStyles.availabilityCarHeader}>
-                                  <strong>{car.brand} {car.name}</strong>
-                                  <button type="button" onClick={() => isCarDisabled ? enableCar(car.id) : disableCar(car.id)}>
-                                    {isCarDisabled ? "RE-ENABLE CAR" : "DISABLE CAR"}
-                                  </button>
-                                </div>
-                                <div className={availabilityStyles.availabilityCardPreview}>
-                                  <CarCard candidate={configurations[0]} isDefault={false} compact className={availabilityStyles.availabilityCompactCard} />
-                                </div>
-                                <div className={availabilityStyles.availabilityConfigurations}>
-                                  {visibleConfigurations.map((candidate) => {
-                                    const configuration = candidate.configuration;
-                                    const hasRule = availability.disabledProgressions.some((item) =>
-                                      item.carId === car.id && item.fixedProgression === configuration.fixedProgression &&
-                                      (configuration.fixedProgression !== "STAR" || item.starLevel === (configuration.starLevel ?? 1)),
-                                    );
-                                    const available = applyAvailability(
-                                      [candidate as PublicOptimizerCandidate & AvailabilityCandidate], availability,
-                                    )[0]?.isAvailable ?? false;
-                                    return (
-                                      <div className={availabilityStyles.availabilityConfiguration} key={configuration.id}>
-                                        <span>{getProgressionLabel(candidate)}</span>
-                                        <button
-                                          type="button"
-                                          disabled={isCarDisabled}
-                                          className={
-                                            !available && !hasRule
-                                              ? availabilityStyles.availabilityInheritedDisabled
-                                              : hasRule
-                                                ? availabilityStyles.availabilityRuleActive
-                                                : ""
-                                          }
-                                          onClick={() => toggleFixedProgression(candidate)}
-                                        >
-                                          {hasRule ? "CLEAR RULE" : available ? "DISABLE FROM HERE" : "DISABLED BY LOWER RULE"}
-                                        </button>
-
-                                        {configuration.nonFixedProgression !== "NONE" && (
-                                          <small>
-                                            {configuration.nonFixedProgression === "EVO"
-                                              ? "EVO · FOLLOWS GOLD AVAILABILITY"
-                                              : "OVERCLOCK"}
-                                          </small>
-                                        )}
-                                      </div>
-                                    );
-                                  })}
-                                  {visibleConfigurations.length === 0 && <small className={availabilityStyles.availabilityNoConfigs}>No configurations in this filter.</small>}
-                                </div>
-                              </article>
-                            );
-                          })}
+                  <div
+                    ref={garageScrollRef}
+                    className={availabilityStyles.availabilityGarageLane}
+                    onWheel={(event) => {
+                      const delta =
+                        Math.abs(event.deltaX) > Math.abs(event.deltaY)
+                          ? event.deltaX
+                          : event.deltaY;
+              
+                      if (delta !== 0) {
+                        event.currentTarget.scrollLeft += delta;
+                        event.preventDefault();
+                      }
+                    }}
+                  >
+                    {visibleConfigurations.map(({
+                      car,
+                      candidate,
+                      isFirstVisibleConfiguration,
+                    }) => {
+                      const configuration = candidate.configuration;
+                      const isCarDisabled = availability.disabledCarIds.includes(car.id);
+              
+                      const hasRule = availability.disabledProgressions.some((item) =>
+                        item.carId === car.id &&
+                        item.fixedProgression === configuration.fixedProgression &&
+                        (
+                          configuration.fixedProgression !== "STAR" ||
+                          item.starLevel === (configuration.starLevel ?? 1)
+                        )
+                      );
+              
+                      const available =
+                        applyAvailability(
+                          [candidate as PublicOptimizerCandidate & AvailabilityCandidate],
+                          availability
+                        )[0]?.isAvailable ?? false;
+              
+                      return (
+                        <div
+                          className={`${availabilityStyles.availabilityGarageCard} ${
+                            isCarDisabled
+                              ? availabilityStyles.availabilityGarageCardDisabled
+                              : ""
+                          }`}
+                          key={configuration.id}
+                        >
+                          <CarCard
+                            candidate={candidate}
+                            isDefault={false}
+                            compact
+                            className={availabilityStyles.availabilityCompactCard}
+                          />
+              
+                          <div className={availabilityStyles.availabilityGarageCardActions}>
+                            <button
+                              type="button"
+                              disabled={isCarDisabled}
+                              className={
+                                !available && !hasRule
+                                  ? availabilityStyles.availabilityInheritedDisabled
+                                  : hasRule
+                                    ? availabilityStyles.availabilityRuleActive
+                                    : ""
+                              }
+                              onClick={() => toggleFixedProgression(candidate)}
+                            >
+                              {hasRule
+                                ? "CLEAR RULE"
+                                : available
+                                  ? "DISABLE FROM HERE"
+                                  : "DISABLED BY LOWER RULE"}
+                            </button>
+              
+                            {isFirstVisibleConfiguration && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  isCarDisabled
+                                    ? enableCar(car.id)
+                                    : disableCar(car.id)
+                                }
+                              >
+                                {isCarDisabled ? "RE-ENABLE CAR" : "DISABLE CAR"}
+                              </button>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 );
-              })
+              })()
             )}
             <p className={availabilityStyles.availabilityFootnote}>Settings are saved only in this browser. Disabling a fixed progression also disables higher fixed progressions; Stock and OC remain unaffected by a Gold rule.</p>
           </section>
