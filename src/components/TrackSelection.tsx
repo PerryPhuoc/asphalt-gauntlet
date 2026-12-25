@@ -104,7 +104,6 @@ function compareGarageConfigurations(
   const getSortKey = (candidate: PublicOptimizerCandidate) => {
     const configuration = candidate.configuration;
 
-    // EVO always appears at the end.
     if (configuration.nonFixedProgression === "EVO") {
       return [4, 0, 0];
     }
@@ -123,7 +122,6 @@ function compareGarageConfigurations(
         ? configuration.starLevel ?? 1
         : 0;
 
-    // OC follows its corresponding base progression.
     const extensionOrder =
       configuration.nonFixedProgression === "OC" ? 1 : 0;
 
@@ -802,6 +800,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
     }
   }, [availabilitySnapshot]);
   const [showAvailability, setShowAvailability] = useState(false);
+  const [showGarageFilters, setShowGarageFilters] = useState(false);
   const [selectedGarageClasses, setSelectedGarageClasses] = useState<CarClass[]>([]);
   const [selectedGarageStars, setSelectedGarageStars] = useState<number[]>([]);
   const [selectedGarageExtensions, setSelectedGarageExtensions] = useState<("OC" | "EVO")[]>([]);
@@ -904,6 +903,27 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
       garageScrollRef.current.scrollLeft = 0;
     }
   }, [showAvailability, selectedGarageClasses]);
+
+  useEffect(() => {
+    if (!showAvailability) return;
+  
+    const previousOverflow = document.body.style.overflow;
+    const previousPaddingRight = document.body.style.paddingRight;
+  
+    const scrollbarWidth =
+      window.innerWidth - document.documentElement.clientWidth;
+  
+    document.body.style.overflow = "hidden";
+  
+    if (scrollbarWidth > 0) {
+      document.body.style.paddingRight = `${scrollbarWidth}px`;
+    }
+  
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.body.style.paddingRight = previousPaddingRight;
+    };
+  }, [showAvailability]);
 
   useEffect(
     () =>
@@ -1072,106 +1092,134 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                 <h2 id="availability-title">MY GARAGE AVAILABILITY</h2>
                 <p>Choose which cars and fixed progression levels are available to the lineup optimizer.</p>
               </div>
-              <div className={availabilityStyles.garageFilterRows}>
+              <div className={availabilityStyles.garageToolbar}>
+                  <div className={availabilityStyles.garageSearch}>
+                    <input
+                      type="search"
+                      value={garageSearch}
+                      onChange={(event) => setGarageSearch(event.target.value)}
+                      placeholder="SEARCH CAR BRAND OR NAME..."
+                      aria-label="Search cars by brand or name"
+                    />
 
-                <div className={availabilityStyles.garageSearch}>
-                  <input
-                    type="search"
-                    value={garageSearch}
-                    onChange={(event) => setGarageSearch(event.target.value)}
-                    placeholder="SEARCH CAR BRAND OR NAME..."
-                    aria-label="Search cars by brand or name"
-                  />
+                    {garageSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setGarageSearch("")}
+                        aria-label="Clear search"
+                      >
+                        clear
+                      </button>
+                    )}
+                  </div>
 
-                  {garageSearch && (
+                  <div className={availabilityStyles.garageFilterDropdown}>
                     <button
                       type="button"
-                      onClick={() => setGarageSearch("")}
-                      aria-label="Clear search"
+                      className={availabilityStyles.garageFilterToggle}
+                      aria-label="Toggle garage filters"
+                      aria-expanded={showGarageFilters}
+                      title="Filters"
+                      onClick={() => setShowGarageFilters((current) => !current)}
                     >
-                      clear
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="19"
+                        height="19"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M4 5h16l-6.5 7.5v5l-3 1.5v-6.5L4 5z" />
+                      </svg>
                     </button>
-                  )}
-                </div>
 
-                <div className={availabilityStyles.garageFilterRow}>
-                  <span className={availabilityStyles.garageFilterLabel}>CLASS</span>
+                    {showGarageFilters && (
+                      <div className={availabilityStyles.garageFilterRows}>
+                        <div className={availabilityStyles.garageFilterRow}>
+                          <span className={availabilityStyles.garageFilterLabel}>CLASS</span>
 
-                  <div className={availabilityStyles.garageFilterOptions}>
-                    {(["D", "C", "B", "A", "S"] as CarClass[]).map((carClass) => (
-                      <button
-                        key={carClass}
-                        type="button"
-                        aria-pressed={selectedGarageClasses.includes(carClass)}
-                        className={
-                          selectedGarageClasses.includes(carClass)
-                            ? availabilityStyles.filterActive
-                            : ""
-                        }
-                        onClick={() =>
-                          setSelectedGarageClasses((current) =>
-                            toggleGarageFilter(current, carClass)
-                          )
-                        }
-                      >
-                        {carClass}
-                      </button>
-                    ))}
+                          <div className={availabilityStyles.garageFilterOptions}>
+                            {(["D", "C", "B", "A", "S"] as CarClass[]).map((carClass) => (
+                              <button
+                                key={carClass}
+                                type="button"
+                                aria-pressed={selectedGarageClasses.includes(carClass)}
+                                className={
+                                  selectedGarageClasses.includes(carClass)
+                                    ? availabilityStyles.filterActive
+                                    : ""
+                                }
+                                onClick={() =>
+                                  setSelectedGarageClasses((current) =>
+                                    toggleGarageFilter(current, carClass)
+                                  )
+                                }
+                              >
+                                {carClass}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className={availabilityStyles.garageFilterRow}>
+                          <span className={availabilityStyles.garageFilterLabel}>STAR</span>
+
+                          <div className={availabilityStyles.garageFilterOptions}>
+                            {[1, 2, 3, 4, 5, 6].map((star) => (
+                              <button
+                                key={star}
+                                type="button"
+                                aria-pressed={selectedGarageStars.includes(star)}
+                                className={
+                                  selectedGarageStars.includes(star)
+                                    ? availabilityStyles.filterActive
+                                    : ""
+                                }
+                                onClick={() =>
+                                  setSelectedGarageStars((current) =>
+                                    toggleGarageFilter(current, star)
+                                  )
+                                }
+                              >
+                                {star}★
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className={availabilityStyles.garageFilterRow}>
+                          <span className={availabilityStyles.garageFilterLabel}>EXTENSION</span>
+
+                          <div className={availabilityStyles.garageFilterOptions}>
+                            {(["OC", "EVO"] as const).map((extension) => (
+                              <button
+                                key={extension}
+                                type="button"
+                                aria-pressed={selectedGarageExtensions.includes(extension)}
+                                className={
+                                  selectedGarageExtensions.includes(extension)
+                                    ? availabilityStyles.filterActive
+                                    : ""
+                                }
+                                onClick={() =>
+                                  setSelectedGarageExtensions((current) =>
+                                    toggleGarageFilter(current, extension)
+                                  )
+                                }
+                              >
+                                {extension}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
-
-                <div className={availabilityStyles.garageFilterRow}>
-                  <span className={availabilityStyles.garageFilterLabel}>STAR</span>
-
-                  <div className={availabilityStyles.garageFilterOptions}>
-                    {[1, 2, 3, 4, 5, 6].map((star) => (
-                      <button
-                        key={star}
-                        type="button"
-                        aria-pressed={selectedGarageStars.includes(star)}
-                        className={
-                          selectedGarageStars.includes(star)
-                            ? availabilityStyles.filterActive
-                            : ""
-                        }
-                        onClick={() =>
-                          setSelectedGarageStars((current) =>
-                            toggleGarageFilter(current, star)
-                          )
-                        }
-                      >
-                        {star}★
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className={availabilityStyles.garageFilterRow}>
-                  <span className={availabilityStyles.garageFilterLabel}>EXTENSION</span>
-
-                  <div className={availabilityStyles.garageFilterOptions}>
-                    {(["OC", "EVO"] as const).map((extension) => (
-                      <button
-                        key={extension}
-                        type="button"
-                        aria-pressed={selectedGarageExtensions.includes(extension)}
-                        className={
-                          selectedGarageExtensions.includes(extension)
-                            ? availabilityStyles.filterActive
-                            : ""
-                        }
-                        onClick={() =>
-                          setSelectedGarageExtensions((current) =>
-                            toggleGarageFilter(current, extension)
-                          )
-                        }
-                      >
-                        {extension}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
                 <button type="button" className={availabilityStyles.garageClose} onClick={() => setShowAvailability(false)} aria-label="Close garage">×</button>
             </div>
             {!availabilityLoaded ? (

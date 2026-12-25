@@ -46,6 +46,11 @@ body {
   overflow-x: hidden;
 }
 
+.body::-webkit-scrollbar {
+  scrollbar-width: none;
+  display: none;
+}
+
 button, input, select {
   font: inherit;
 }
@@ -484,7 +489,7 @@ a {
   height: clamp(360px, 58vh, 720px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
+  scrollbar-width: none;
   scrollbar-color: #6388e9 rgba(4, 8, 38, .5);
   padding: 9px;
 }

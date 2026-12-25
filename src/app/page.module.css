@@ -388,7 +388,7 @@
   overscroll-behavior: contain;
   padding: 2px 4px 10px 0;
   scrollbar-color: rgba(117, 154, 255, .65) rgba(4, 8, 35, .35);
-  scrollbar-width: thin;
+  scrollbar-width: none;
 }
 
 .resultsPlaceholder, .notification {
@@ -667,11 +667,14 @@
 }
 
 .overclockCell span {
+  display: block;
+  white-space: nowrap;
   writing-mode: vertical-rl;
   transform: rotate(180deg);
-  font-size: 15px;
-  font-weight: 1000;
-  letter-spacing: .12em;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: .10em;
+  line-height: 1;
 }
 
 .carNameRow {
@@ -857,19 +860,6 @@
   line-height: 1;
 }
 
-.defaultBadge {
-  position: absolute;
-  top: 31px;
-  left: 5px;
-  padding: 3px 5px;
-  background: #979797a5;
-  color: #201604;
-  font-size: 7px;
-  font-weight: 1000;
-  letter-spacing: .1em;
-  border-radius: 5px;
-}
-
 .disableCarButton {
   grid-column: 7 / span 2;
   grid-row: 8;
@@ -885,6 +875,19 @@
   letter-spacing: .04em;
   border-radius: 6px;
   cursor: pointer;
+}
+
+.defaultBadge {
+  position: absolute;
+  top: 31px;
+  left: 5px;
+  padding: 3px 5px;
+  background: #979797a5;
+  color: #201604;
+  font-size: 7px;
+  font-weight: 1000;
+  letter-spacing: .1em;
+  border-radius: 5px;
 }
 
 .tieSelector {
@@ -1645,7 +1648,7 @@
       min-height: 0;
       overflow-x: auto;
       overflow-y: hidden;
-      scrollbar-width: thin;
+      scrollbar-width: none;
       scrollbar-color: rgba(117, 154, 255, .65) rgba(4, 8, 35, .35);
     }
   
