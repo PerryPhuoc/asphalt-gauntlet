@@ -1,7 +1,55 @@
 .headerActions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .adminLinkReset { margin-left: 0; }
-.availabilityToggle { padding: 10px 14px; border: 1px solid rgba(117,154,255,.55); background: rgba(35,62,145,.35); color: #dce6ff; font-size: 10px; font-weight: 900; letter-spacing: .1em; }
-.availabilityToggle:hover { background: rgba(70,120,245,.3); }
+
+.availabilityToggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px 10px 26px;
+  border: none;
+  background: transparent;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  z-index: 1;
+}
+
+.availabilityToggle::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  clip-path: polygon(
+    18px 0%,
+    100% 0%,
+    100% 100%,
+    8px 100%,
+    0% 78%
+  );
+  z-index: -2;
+}
+
+.availabilityToggle::after {
+  content: "";
+  position: absolute;
+  inset: 1.5px;
+  background: #000000;
+  clip-path: polygon(
+    17.5px 0%,
+    100% 0%,
+    100% 100%,
+    7.5px 100%,
+    0% 78%
+  );
+  z-index: -1;
+}
+
+.availabilityToggle:hover::before {
+  background: #ffffff;
+}
 
 .garageBackdrop {
   position: fixed;

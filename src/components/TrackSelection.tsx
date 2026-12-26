@@ -1075,7 +1075,26 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
             type="button"
             aria-expanded={showAvailability}
             onClick={() => setShowAvailability((value) => !value)}
-          >{showAvailability ? "CLOSE GARAGE" : "GARAGE "}</button>
+          >{showAvailability ? (
+            "CLOSE GARAGE"
+          ) : (
+            <>
+              <svg
+                xmlns="http://w3.org"
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="currentColor"
+                aria-hidden="true"
+                style={{ verticalAlign: "-0.4em", marginRight: "6px" }}
+                color="yellow"
+              >
+                <path d="M16.5 6.5h-9c-.8 0-1.5.5-1.8 1.2L4.2 11l-1.9 1.1A1.5 1.5 0 0 0 1.5 13.4V17a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-.8h13v.8a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3.6a1.5 1.5 0 0 0-.8-1.3L19.8 11l-1.5-3.3a2 2 0 0 0-1.8-1.2zM8 8h8l1.2 2.8H6.8L8 8zm-4.5 5.2 3.2 1v1H3.5v-2zm5.5 1h6v1.3H9v-1.3zm11.5 1h-3.2v-1l3.2-1v2z" />
+              </svg>
+              GARAGE
+            </>
+          )}
+          </button>
         </div>
       </header>
 
