@@ -1159,7 +1159,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
           <img src="/images/gauntlet-badge.png" alt="Asphalt Gauntlet" />
         </div>
         <div className={styles.brandCopy}>
-          <p className={styles.eyebrow}>ASPHALT LEGENDS UNITE</p>
+          <p className={styles.eyebrow}>AGLO - ALU Gauntlet Lineup Optimizer</p>
           <h1>GAUNTLET</h1>
           <p>Find the strongest recorded combinations for your target times.</p>
         </div>

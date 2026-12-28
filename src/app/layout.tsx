@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ALUG - Asphalt Legends Unite Gauntlet",
-  description: "Find the strongest recorded car setups for Asphalt Legends Unite Gauntlet.",
+  title: "AGLO - ALU Gauntlet Lineup Optimizer",
+  description: "Find the strongest recorded car setups for ALU Gauntlet.",
   icons: {
     icon: "/images/gauntlet-badge.png",
   },
