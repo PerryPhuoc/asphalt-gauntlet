@@ -1,104 +1,93 @@
-
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import styles from "./login.module.css";
 
 export default function AdminLoginPage() {
   const router = useRouter();
-
+  const inputRef = useRef<HTMLInputElement>(null);
   const [token, setToken] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    if (!/^\d{6}$/.test(token)) {
-      setError("Enter a valid six-digit authenticator code.");
-      return;
-    }
-
+  async function login(code: string) {
+    if (loading) return;
     setLoading(true);
     setError("");
 
     try {
       const response = await fetch("/api/admin/login", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ token }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: code }),
       });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        setError(data.error || "Login failed.");
-        return;
+      if (response.ok) {
+        router.replace("/admin");
+        router.refresh();
+        return; // stay in the loading state until the page changes
       }
 
-      router.replace("/admin");
-      router.refresh();
+      const data = await response.json().catch(() => null);
+      setError(data?.error || "Login failed. Try the next code.");
     } catch {
       setError("Unable to connect to the server. Please try again.");
-    } finally {
-      setLoading(false);
     }
+
+    setToken("");
+    setLoading(false);
+    inputRef.current?.focus();
+  }
+
+  function handleChange(value: string) {
+    const code = value.replace(/\D/g, "").slice(0, 6);
+    setToken(code);
+    if (code) setError("");
+    if (code.length === 6) void login(code);
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (token.length === 6) void login(token);
   }
 
   return (
-    <main
-      style={{
-        minHeight: "100vh",
-        display: "grid",
-        placeItems: "center",
-        padding: "24px",
-      }}
-    >
-      <form
-        onSubmit={handleSubmit}
-        style={{
-          width: "100%",
-          maxWidth: "360px",
-          display: "grid",
-          gap: "16px",
-        }}
-      >
-        <div>
-          <h1>Admin Login</h1>
-          <p>Enter the six-digit code from your authenticator app.</p>
+    <main className={styles.page}>
+      <form className={styles.card} onSubmit={handleSubmit}>
+        <h1>Admin Login</h1>
+        <p id="code-hint">Enter the six-digit code from your authenticator app.</p>
+
+        <div className={styles.code} data-error={Boolean(error)}>
+          <input
+            ref={inputRef}
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            aria-label="Authenticator code"
+            aria-describedby="code-hint"
+            aria-invalid={Boolean(error)}
+            maxLength={6}
+            value={token}
+            readOnly={loading}
+            autoFocus
+            onChange={(event) => handleChange(event.target.value)}
+          />
+          {Array.from({ length: 6 }, (_, index) => (
+            <span
+              key={index}
+              aria-hidden="true"
+              data-active={index === Math.min(token.length, 5)}
+            >
+              {token[index] ?? ""}
+            </span>
+          ))}
         </div>
 
-        <input
-          type="text"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          pattern="[0-9]{6}"
-          maxLength={6}
-          placeholder="000000"
-          value={token}
-          onChange={(event) =>
-            setToken(event.target.value.replace(/\D/g, "").slice(0, 6))
-          }
-          required
-          style={{
-            width: "100%",
-            padding: "14px",
-            fontSize: "24px",
-            letterSpacing: "8px",
-            textAlign: "center",
-          }}
-        />
-
-        {error && (
-          <p role="alert" style={{ color: "red" }}>
-            {error}
-          </p>
-        )}
+        <p role="alert" className={styles.error}>{error}</p>
 
         <button type="submit" disabled={loading || token.length !== 6}>
-          {loading ? "Verifying..." : "Verify and Login"}
+          {loading ? "VERIFYING..." : "VERIFY AND LOG IN"}
         </button>
       </form>
     </main>
