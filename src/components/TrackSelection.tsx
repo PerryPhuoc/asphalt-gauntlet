@@ -453,7 +453,7 @@ function CarCard({
   : "";
 
   return (
-    <article className={` ${styles.carCard} ${isGold ? styles.goldCard : ""} ${isEvo ? styles.evoCard : ""} ${className ?? ""} `}>
+    <article className={` ${styles.carCard} ${compact ? styles.compactCard : ""} ${isGold ? styles.goldCard : ""} ${isEvo ? styles.evoCard : ""} ${className ?? ""} `}>
       <div className={styles.carTopRow}>
         <span className={styles.carClass}>{CLASS_LABELS[car.class]}</span>
         <div className={styles.starCells}>
@@ -506,7 +506,7 @@ function CarCard({
           {isDefault && <span className={styles.defaultBadge}>DEFAULT</span>}
         </>
       )}
-      {onDisable && <button className={styles.disableCarButton} type="button" onClick={() => onDisable(car.id)}>⦸ DISABLE</button>}
+      {onDisable && <button className={styles.disableCarButton} type="button" onClick={() => onDisable(car.id)}>DISABLE</button>}
     </article>
   );
 }
@@ -1086,7 +1086,6 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                 height="16"
                 fill="currentColor"
                 aria-hidden="true"
-                style={{ verticalAlign: "-0.4em", marginRight: "6px" }}
                 color="yellow"
               >
                 <path d="M16.5 6.5h-9c-.8 0-1.5.5-1.8 1.2L4.2 11l-1.9 1.1A1.5 1.5 0 0 0 1.5 13.4V17a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-.8h13v.8a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3.6a1.5 1.5 0 0 0-.8-1.3L19.8 11l-1.5-3.3a2 2 0 0 0-1.8-1.2zM8 8h8l1.2 2.8H6.8L8 8zm-4.5 5.2 3.2 1v1H3.5v-2zm5.5 1h6v1.3H9v-1.3zm11.5 1h-3.2v-1l3.2-1v2z" />
@@ -1379,10 +1378,10 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                               onClick={() => toggleFixedProgression(candidate)}
                             >
                               {hasRule
-                                ? "CLEAR RULE"
+                                ? "HAVE UPGRADED TO HERE"
                                 : available
-                                  ? "DISABLE FROM HERE"
-                                  : "DISABLED BY LOWER RULE"}
+                                  ? "NOT UPGRADED TO HERE"
+                                  : "LOCKED DUE TO LOWER RULE"}
                             </button>
 
                             {isFirstVisibleConfiguration && (
@@ -1394,7 +1393,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                                     : disableCar(car.id)
                                 }
                               >
-                                {isCarDisabled ? "RE-ENABLE CAR" : "DISABLE CAR"}
+                                {isCarDisabled ? "HAVE THIS CAR" : "DON'T HAVE THIS CAR"}
                               </button>
                             )}
                           </div>

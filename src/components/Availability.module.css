@@ -1,55 +1,51 @@
+/* =========================================================
+   1. Header trigger
+   2. Modal shell (backdrop, panel, close)
+   3. Heading
+   4. Toolbar: search + filters
+   5. Garage lane
+   6. Garage card
+   7. Car list / configurations
+   8. Responsive (order matters)
+   ========================================================= */
+
+/* ---------- 1. Header trigger ---------- */
 .headerActions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 
 .availabilityToggle {
   position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   padding: 10px 16px 10px 26px;
   border: none;
   background: transparent;
-  color: #ffffff;
+  color: #fff;
   font-size: 10px;
   font-weight: 900;
-  letter-spacing: 0.1em;
+  letter-spacing: .1em;
+  white-space: nowrap;
   cursor: pointer;
-  z-index: 1;
 }
-
+.availabilityToggle svg { display: block; flex: 0 0 16px; width: 16px; height: 16px; }
+.availabilityToggle::before,
+.availabilityToggle::after { content: ""; position: absolute; }
 .availabilityToggle::before {
-  content: "";
-  position: absolute;
   inset: 0;
-  background: transparent;
-  clip-path: polygon(
-    18px 0%,
-    100% 0%,
-    100% 100%,
-    8px 100%,
-    0% 78%
-  );
   z-index: -2;
+  background: transparent;
+  clip-path: polygon(18px 0%, 100% 0%, 100% 100%, 8px 100%, 0% 78%);
 }
-
 .availabilityToggle::after {
-  content: "";
-  position: absolute;
   inset: 1.5px;
-  background: #000000;
-  clip-path: polygon(
-    17.5px 0%,
-    100% 0%,
-    100% 100%,
-    7.5px 100%,
-    0% 78%
-  );
   z-index: -1;
+  background: #000;
+  clip-path: polygon(17.5px 0%, 100% 0%, 100% 100%, 7.5px 100%, 0% 78%);
 }
 
-.availabilityToggle:hover::before {
-  background: #ffffff;
-}
-
+/* ---------- 2. Modal shell ---------- */
 .garageBackdrop {
   position: fixed;
   inset: 0;
@@ -59,50 +55,34 @@
   justify-content: center;
   padding: 24px;
   background: rgba(0, 0, 12, .82);
+  -webkit-backdrop-filter: blur(5px);
   backdrop-filter: blur(5px);
 }
 
 .availabilityPanel {
+  display: flex;
+  flex-direction: column;
   width: min(1500px, 100%);
-  height: calc(100dvh - 48px);
-  max-height: calc(100dvh - 48px);
+  height: 100%;
   min-height: 0;
   margin: 0;
   padding: 18px;
-
-  display: flex;
-  flex-direction: column;
   overflow: hidden;
-
-  border: 1px solid rgba(117,154,255,.65);
+  border: 1px solid rgba(117, 154, 255, .65);
   border-radius: 5px;
   background:
-  linear-gradient(
-    114deg,
-    transparent 0% 18%,
-    rgba(122, 75, 245, 0.135) 18.2% 33%,
-    transparent 33.2% 49%,
-    rgba(136, 86, 250, 0.115) 49.2% 62%,
-    transparent 62.2% 76%,
-    rgba(105, 58, 228, 0.085) 76.2% 88%,
-    transparent 88.2%
-  ),
-  radial-gradient(
-    ellipse 60% 50% at 50% 85%,
-    rgba(104, 58, 228, 0.42) 0%,
-    rgba(68, 31, 175, 0.21) 55%,
-    transparent 85%
-  ),
-  radial-gradient(
-    ellipse 50% 40% at 15% 18%,
-    rgba(126, 76, 242, 0.33) 0%,
-    transparent 75%
-  ),
-  linear-gradient(135deg, #4d20bb 0%, #39169a 50%, #220b63 100%);
-
-  box-shadow:
-    0 0 30px rgba(70,120,245,.16),
-    0 24px 80px rgba(0,0,0,.75);
+    linear-gradient(114deg,
+      transparent 0% 18%,
+      rgba(122, 75, 245, .135) 18.2% 33%,
+      transparent 33.2% 49%,
+      rgba(136, 86, 250, .115) 49.2% 62%,
+      transparent 62.2% 76%,
+      rgba(105, 58, 228, .085) 76.2% 88%,
+      transparent 88.2%),
+    radial-gradient(ellipse 60% 50% at 50% 85%, rgba(104, 58, 228, .42) 0%, rgba(68, 31, 175, .21) 55%, transparent 85%),
+    radial-gradient(ellipse 50% 40% at 15% 18%, rgba(126, 76, 242, .33) 0%, transparent 75%),
+    linear-gradient(135deg, #4d20bb 0%, #39169a 50%, #220b63 100%);
+  box-shadow: 0 0 30px rgba(70, 120, 245, .16), 0 24px 80px rgba(0, 0, 0, .75);
 }
 
 .garageClose {
@@ -113,311 +93,37 @@
   width: 36px;
   height: 36px;
   border: 1px solid #ff4545;
-  background: 
-    radial-gradient(rgba(255, 130, 130, 0.35) 1px, transparent 1px),
+  background:
+    radial-gradient(rgba(255, 130, 130, .35) 1px, transparent 1px),
     linear-gradient(180deg, #e80000 0%, #c80000 60%, #9e0000 100%);
   background-size: 3px 3px, 100% 100%;
-  box-shadow: 
-    0 0 8px rgba(255, 0, 0, 0.55),
-    inset 0 0 4px rgba(255, 90, 90, 0.4);
-  color: #ffffff;
+  box-shadow: 0 0 8px rgba(255, 0, 0, .55), inset 0 0 4px rgba(255, 90, 90, .4);
+  color: #fff;
   font-size: 25px;
   font-weight: 600;
   line-height: 1;
-  text-shadow: 0 0 6px rgba(255, 255, 255, 0.65);
+  text-shadow: 0 0 6px rgba(255, 255, 255, .65);
   cursor: pointer;
 }
 
-.garageClose:hover {
-  outline: 3px solid #d4d6dc;
-  box-shadow: 
-    0 0 6px rgba(255, 0, 0, 0.45),
-    inset 0 0 4px rgba(255, 90, 90, 0.4);
-}
-
-.availabilityHeading {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 18px;
-}
-
+/* ---------- 3. Heading ---------- */
+.availabilityHeading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
 .availabilityHeading h2 { margin: 0; color: #f0f4ff; font-size: 20px; font-style: italic; font-weight: 1000; letter-spacing: .04em; }
 .availabilityHeading > div:first-child > p:last-child { margin: 6px 0 0; color: #b9c9f8; font-size: 10px; }
-.availabilityFilters { display: flex; flex-wrap: wrap; gap: 6px; }
-.availabilityFilters button { padding: 8px 10px; border: 1px solid rgba(117,154,255,.4); background: rgba(4,8,35,.65); color: #9fb5ed; font-size: 8px; font-weight: 900; letter-spacing: .08em; }
-.availabilityFilters .filterActive { border-color: #a9c2ff; background: rgba(70,120,245,.28); color: #fff; }
+.availabilityFootnote { margin: 16px 0 0; color: #91a8e5; font-size: 9px; line-height: 1.5; }
 
+/* ---------- 4. Toolbar: search + filters ---------- */
 .garageToolbar {
   display: flex;
-  flex-direction: row;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-
   width: min(440px, 100%);
   min-width: 0;
-  flex: 0 0 auto;
 }
 
-.garageFilterToggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 36px;
-  padding: 0;
-
-  border: 1px solid rgba(117, 154, 255, .4);
-  background: white;
-  color: black;
-  cursor: pointer;
-}
-
-.garageFilterToggle:hover,
-.garageFilterToggle[aria-expanded="true"] {
-  background: black;
-  color: white;
-  outline: 3px solid #d4d6dc;
-  box-shadow: 
-    0 0 6px rgba(255, 0, 0, 0.45),
-    inset 0 0 4px rgba(255, 90, 90, 0.4);
-}
-
-.availabilityClass {
-  display: grid;
-  grid-template-columns: 38px minmax(0, 1fr);
-  align-items: stretch;
-  gap: 10px;
-}
-
-.availabilityClass > h3 {
-  grid-column: 1;
-  grid-row: 1;
-  align-self: center;
-  justify-self: center;
-
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  white-space: nowrap;
-
-  margin: 0;
-  font-style: italic;
-}
-
-.availabilityGarageLane {
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  grid-auto-columns: max-content;
-  align-items: stretch;
-  gap: 12px;
-
-  flex: 1 1 auto;
-  width: 100%;
-  min-height: 0;
-  min-width: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-
-  padding: 12px 16px 18px;
-  scroll-behavior: smooth;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-
-.garageClassSeparator {
-  grid-row: span 2;
-  width: 34px;
-  min-width: 34px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.garageClassSeparator span {
-  color: WHITE;
-  font-size: 15px;
-  font-weight: 1000;
-  font-style: italic;
-  letter-spacing: .12em;
-  
-
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-}
-
-.availabilityGarageCard {
-  flex: 0 0 235px;
-  width: 235px;
-  min-width: 0;
-  min-height: 0;
-
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-
-  padding: 8px;
-  border: 1px solid rgba(117, 154, 255, .3);
-  border-radius: 5px;
-  background: rgba(17, 27, 92, .48);
-}
-
-.availabilityGarageCardDisabled {
-  opacity: .62;
-}
-
-.availabilityGarageCard .availabilityCompactCard {
-  width: 100%;
-  min-width: 0;
-}
-
-.availabilityGarageCardActions {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin-top: auto;
-}
-
-.availabilityGarageCardActions button {
-  width: 100%;
-  min-height: 29px;
-  padding: 6px 7px;
-
-  border: 1px solid rgba(117, 154, 255, .35);
-  border-radius: 5px;
-  background: rgba(4, 8, 35, .7);
-  color: #dce6ff;
-
-  font-size: 9px;
-  font-weight: 900;
-  letter-spacing: .04em;
-  cursor: pointer;
-}
-
-.availabilityGarageCardActions button:hover:not(:disabled) {
-  border-color: #a9c1ff;
-  background: rgb(255, 255, 255);
-  color: black;
-  opacity: 1;
-}
-
-.availabilityGarageCardActions button:disabled {
-  opacity: .35;
-  cursor: not-allowed;
-  background-color: red;
-}
-
-.availabilityMaxStar { margin: 12px 0 0; }
-.availabilityMaxStar > h4 { margin: 0 0 8px; color: #e5ecff; font-size: 10px; font-weight: 900; letter-spacing: .1em; }
-.availabilityCarGrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,310px),1fr)); gap: 9px; }
-.availabilityCar { min-width: 0; padding: 10px; border: 1px solid rgba(117,154,255,.3); background: rgba(17,27,92,.48); }
-.availabilityCarDisabled { opacity: .62; }
-.availabilityCarHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.availabilityCarHeader strong { min-width: 0; overflow: hidden; color: #f0f4ff; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.availabilityCarHeader button, .availabilityConfiguration button { flex: 0 0 auto; padding: 5px 7px; border: 1px solid rgba(117,154,255,.4); background: rgba(4,8,35,.72); color: #dce6ff; font-size: 7px; font-weight: 900; letter-spacing: .06em; }
-.availabilityCarHeader button:hover, .availabilityConfiguration button:hover:not(:disabled) { border-color: #c5d5ff; background: rgba(70,120,245,.28); }
-.availabilityCardPreview { max-width: 260px; margin: 0 auto 8px; }
-
-.availabilityCompactCard {
-  height: 180px;
-  min-height: 180px;
-  grid-template-rows: 27px repeat(4, minmax(22px, 1fr)) 37px;
-  padding-bottom: 15px;
-}
-
-.availabilityConfigurations { display: flex; flex-direction: column; gap: 5px; }
-.availabilityConfiguration { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 7px; background: rgba(4,8,35,.48); }
-.availabilityConfiguration > span { color: #cbd8fa; font-size: 9px; font-weight: 900; }
-.availabilityConfiguration small { color: #8fa9e9; font-size: 7px; font-weight: 800; text-align: right; }
-.availabilityConfiguration button:disabled { cursor: not-allowed; opacity: .4; }
-.availabilityConfiguration .availabilityRuleActive { border-color: rgba(255,190,110,.65); color: #ffd39b; }
-.availabilityConfiguration .availabilityInheritedDisabled { opacity: .65; }
-.availabilityNoConfigs, .availabilityEmpty { display: block; padding: 10px; color: #9fb5ed; font-size: 9px; }
-.availabilityFootnote { margin: 16px 0 0; color: #91a8e5; font-size: 9px; line-height: 1.5; }
-
-.garageFilterDropdown {
-  position: relative;
-  flex: 0 0 auto;
-}
-
-.garageFilterRows {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
-  z-index: 1001;
-
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-
-  width: max-content;
-  min-width: 280px;
-  max-width: min(420px, calc(100vw - 48px));
-  padding: 14px;
-
-  border-top: #BC13FE  5px solid;
-  background: black;
-  box-shadow: 0 12px 35px rgba(0, 0, 0, .65);
-
-}
-
-.garageFilterRow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.garageFilterLabel {
-  flex: 0 0 76px;
-  color: white;
-  font-size: 9px;
-  font-weight: 900;
-  letter-spacing: .12em;
-}
-
-.garageFilterOptions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.garageFilterOptions button {
-  min-width: 35px;
-  padding: 6px 9px;
-  border: 1px solid rgba(117, 154, 255, .3);
-  background: white;
-  color: black;
-  font-size: 10px;
-  font-weight: 900;
-  font-style: italic;
-  cursor: pointer;
-}
-
-.garageFilterOptions button:hover {
-  outline: 3px solid #d4d6dc;
-  box-shadow: 
-    0 0 6px rgba(255, 0, 0, 0.45),
-    inset 0 0 4px rgba(255, 90, 90, 0.4);
-}
-
-.garageFilterOptions button.filterActive {
-  border-color: white;
-  border-bottom: white 4px solid;
-  background: black;
-  color: white;
-  box-shadow: inset 0 0 8px rgba(100, 150, 255, .12);
-}
-
-.garageSearch {
-  position: relative;
-  flex: 1 1 auto;
-  min-width: 0;
-  margin: 0;
-}
-
+.garageSearch { position: relative; flex: 1 1 auto; min-width: 0; margin: 0; }
 .garageSearch input {
   width: 100%;
   min-height: 36px;
@@ -431,23 +137,9 @@
   font-style: italic;
   letter-spacing: .05em;
 }
-
-.garageSearch input::placeholder {
-  color: rgba(174, 191, 233, .45);
-}
-
-.garageSearch input:focus {
-  border-color: #8caeff;
-  box-shadow: 0 0 10px rgba(100, 150, 255, .12);
-  background-color: black;
-}
-
-.garageSearch input[type="search"]::-webkit-search-cancel-button {
-  -webkit-appearance: none;
-  appearance: none;
-  display: none;
-}
-
+.garageSearch input::placeholder { color: rgba(174, 191, 233, .45); }
+.garageSearch input:focus { border-color: #8caeff; background-color: #000; box-shadow: 0 0 10px rgba(100, 150, 255, .12); }
+.garageSearch input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
 .garageSearch button {
   position: absolute;
   top: 50%;
@@ -460,78 +152,257 @@
   cursor: pointer;
 }
 
-.garageSearch button:hover {
-  color: white;
+.garageFilterDropdown { position: relative; flex: 0 0 auto; }
+.garageFilterToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid rgba(117, 154, 255, .4);
+  background: #fff;
+  color: #000;
+  cursor: pointer;
+}
+.garageFilterToggle[aria-expanded="true"] {
+  background: #000;
+  color: #fff;
+  outline: 3px solid #d4d6dc;
+  box-shadow: 0 0 6px rgba(255, 0, 0, .45), inset 0 0 4px rgba(255, 90, 90, .4);
 }
 
+.garageFilterRows {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 1001;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: max-content;
+  min-width: 280px;
+  max-width: min(420px, calc(100vw - 48px));
+  padding: 14px;
+  border-top: 5px solid #bc13fe;
+  background: #000;
+  box-shadow: 0 12px 35px rgba(0, 0, 0, .65);
+}
+.garageFilterRow { display: flex; align-items: center; gap: 10px; }
+.garageFilterLabel { flex: 0 0 76px; color: #fff; font-size: 9px; font-weight: 900; letter-spacing: .12em; }
+.garageFilterOptions { display: flex; flex-wrap: wrap; gap: 5px; }
+.garageFilterOptions button {
+  min-width: 35px;
+  padding: 6px 9px;
+  border: 1px solid rgba(117, 154, 255, .3);
+  background: #fff;
+  color: #000;
+  font-size: 10px;
+  font-weight: 900;
+  font-style: italic;
+  cursor: pointer;
+}
+
+.availabilityFilters { display: flex; flex-wrap: wrap; gap: 6px; }
+.availabilityFilters button { padding: 8px 10px; border: 1px solid rgba(117, 154, 255, .4); background: rgba(4, 8, 35, .65); color: #9fb5ed; font-size: 8px; font-weight: 900; letter-spacing: .08em; }
+
+/* Active states: keep after the base button rules */
+.availabilityFilters .filterActive { border-color: #a9c2ff; background: rgba(70, 120, 245, .28); color: #fff; }
+.garageFilterOptions button.filterActive {
+  border-color: #fff;
+  border-bottom: 4px solid #fff;
+  background: #000;
+  color: #fff;
+  box-shadow: inset 0 0 8px rgba(100, 150, 255, .12);
+}
+
+/* ---------- 5. Garage lane ---------- */
+.availabilityClass { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: stretch; gap: 10px; }
+.availabilityClass > h3 {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+  justify-self: center;
+  margin: 0;
+  font-style: italic;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.availabilityGarageLane {
+  display: grid;
+  flex: 1 1 auto;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, minmax(max-content, 1fr));
+  grid-auto-columns: max-content;
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 16px 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+
+.garageClassSeparator { display: flex; grid-row: span 2; align-items: center; justify-content: center; width: 34px; min-width: 34px; }
+.garageClassSeparator span {
+  color: #fff;
+  font-size: 15px;
+  font-weight: 1000;
+  font-style: italic;
+  letter-spacing: .12em;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+/* ---------- 6. Garage card ---------- */
+.availabilityGarageCard {
+  display: flex;
+  flex: 0 0 235px;
+  flex-direction: column;
+  gap: 7px;
+  width: 235px;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px;
+  border: 1px solid rgba(117, 154, 255, .3);
+  border-radius: 5px;
+  background: rgba(17, 27, 92, .48);
+}
+.availabilityGarageCardDisabled { opacity: .62; }
+
+.availabilityCompactCard {
+  height: 180px;
+  min-height: 180px;
+  grid-template-rows: 27px repeat(4, minmax(22px, 1fr)) 37px;
+  padding-bottom: 15px;
+}
+.availabilityGarageCard .availabilityCompactCard { flex: 0 0 180px; width: 100%; min-width: 0; }
+
+.availabilityGarageCardActions { display: flex; flex-direction: column; gap: 5px; margin-top: auto; }
+.availabilityGarageCardActions button {
+  width: 100%;
+  min-height: 29px;
+  padding: 6px 7px;
+  border: 1px solid rgba(117, 154, 255, .35);
+  border-radius: 5px;
+  background: rgba(4, 8, 35, .7);
+  color: #dce6ff;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .04em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.availabilityGarageCardActions button:disabled { background-color: red; opacity: .35; cursor: not-allowed; }
+
+/* ---------- 7. Car list / configurations ---------- */
+.availabilityMaxStar { margin: 12px 0 0; }
+.availabilityMaxStar > h4 { margin: 0 0 8px; color: #e5ecff; font-size: 10px; font-weight: 900; letter-spacing: .1em; }
+
+.availabilityCarGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 9px; }
+.availabilityCar { min-width: 0; padding: 10px; border: 1px solid rgba(117, 154, 255, .3); background: rgba(17, 27, 92, .48); }
+.availabilityCarDisabled { opacity: .62; }
+.availabilityCarHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.availabilityCarHeader strong { min-width: 0; overflow: hidden; color: #f0f4ff; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.availabilityCardPreview { max-width: 260px; margin: 0 auto 8px; }
+
+.availabilityConfigurations { display: flex; flex-direction: column; gap: 5px; }
+.availabilityConfiguration { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 7px; background: rgba(4, 8, 35, .48); }
+.availabilityConfiguration > span { color: #cbd8fa; font-size: 9px; font-weight: 900; }
+.availabilityConfiguration small { color: #8fa9e9; font-size: 7px; font-weight: 800; text-align: right; }
+
+.availabilityCarHeader button,
+.availabilityConfiguration button { flex: 0 0 auto; padding: 5px 7px; border: 1px solid rgba(117, 154, 255, .4); background: rgba(4, 8, 35, .72); color: #dce6ff; font-size: 7px; font-weight: 900; letter-spacing: .06em; }
+.availabilityConfiguration button:disabled { cursor: not-allowed; opacity: .4; }
+.availabilityConfiguration .availabilityRuleActive { border-color: rgba(255, 190, 110, .65); color: #ffd39b; }
+.availabilityConfiguration .availabilityInheritedDisabled { opacity: .65; }
+
+.availabilityNoConfigs,
+.availabilityEmpty { display: block; padding: 10px; color: #9fb5ed; font-size: 9px; }
+
+/* Hover: mouse only, so it doesn't stick after a tap */
+@media (hover: hover) {
+  .availabilityToggle:hover::before { background: #fff; }
+  .garageClose:hover { outline: 3px solid #d4d6dc; box-shadow: 0 0 6px rgba(255, 0, 0, .45), inset 0 0 4px rgba(255, 90, 90, .4); }
+  .garageSearch button:hover { color: #fff; }
+  .garageFilterToggle:hover { background: #000; color: #fff; }
+  .garageFilterToggle:hover,
+  .garageFilterOptions button:not(.filterActive):hover { outline: 3px solid #d4d6dc; box-shadow: 0 0 6px rgba(255, 0, 0, .45), inset 0 0 4px rgba(255, 90, 90, .4); }
+  .availabilityGarageCardActions button:hover:not(:disabled) { border-color: #a9c1ff; background: #fff; color: #000; }
+  .availabilityCarHeader button:hover,
+  .availabilityConfiguration button:hover:not(:disabled) { border-color: #c5d5ff; background: rgba(70, 120, 245, .28); }
+}
+
+/* =========================================================
+   8. Responsive
+   ========================================================= */
+
+/* Short screens */
+@media (max-height: 850px) {
+  .availabilityGarageCard { gap: 4px; padding: 6px; }
+  .availabilityCompactCard { min-height: 140px; grid-template-rows: 22px repeat(4, minmax(0, 1fr)) 28px; }
+  .availabilityGarageCardActions { gap: 4px; }
+  .availabilityGarageCardActions button { min-height: 24px; padding: 4px 6px; }
+  .availabilityFootnote { margin-top: 8px; }
+}
+
+/* Phones, portrait */
 @media (max-width: 680px) {
   .headerActions { gap: 5px; }
-  .availabilityToggle { padding: 8px 6px; font-size: 7px; }
-  .garageBackdrop {
-    padding: 8px;
-  }
+  .availabilityToggle { padding: 8px 10px 8px 16px; font-size: 7px; }
 
-  .availabilityPanel {
-    height: calc(100dvh - 16px);
-    max-height: calc(100dvh - 16px);
-    padding: 11px;
+  .garageBackdrop {
+    padding:
+      max(8px, env(safe-area-inset-top))
+      max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
   }
-  .availabilityHeading { align-items: flex-start; flex-direction: column; }
-  .availabilityHeading h2 { font-size: 16px; }
+  .availabilityPanel { padding: 11px; }
+
+  .availabilityHeading { position: relative; flex-direction: column; }
+  .availabilityHeading > div:first-child { padding-right: 38px; }
+  .availabilityHeading h2 { font-size: 12px; }
+  .garageClose { position: absolute; top: 0; right: 0; z-index: 5; }
+
+  .garageToolbar { width: 100%; }
+  .garageFilterRows { min-width: 260px; }
+  .garageFilterRow { align-items: flex-start; }
+  .garageFilterLabel { padding-top: 7px; }
   .availabilityFilters { width: 100%; }
   .availabilityFilters button { flex: 1 1 auto; padding: 7px 5px; font-size: 7px; }
-  .availabilityCarGrid { grid-template-columns: minmax(0,1fr); }
 
-  .availabilityClass {
-    grid-template-columns: 30px minmax(0, 1fr);
-    gap: 6px;
-  }
-  
-  .availabilityGarageCard {
-    flex-basis: 215px;
-    width: 215px;
-  }
-
-  .garageToolbar {
-    width: 100%;
-  }
-  
-  .garageFilterRows {
-    right: 0;
-    min-width: 260px;
-  }
-  
-  .garageFilterRow {
-    align-items: flex-start;
-  }
-  
-  .garageFilterLabel {
-    padding-top: 7px;
-  }
+  .availabilityClass { grid-template-columns: 30px minmax(0, 1fr); gap: 6px; }
+  .availabilityGarageLane { gap: 8px; padding: 8px 10px; }
+  .availabilityGarageCard { flex-basis: 215px; width: 215px; }
+  .availabilityCarGrid { grid-template-columns: minmax(0, 1fr); }
+  .availabilityFootnote { margin-top: 6px; }
 }
 
-@media (max-height: 850px) {
-  .availabilityGarageCard {
-    gap: 4px;
-    padding: 6px;
-  }
+/* Very short: landscape phones, SE with browser bars */
+@media (max-height: 600px) {
+  .garageBackdrop { padding-top: 8px; padding-bottom: 8px; }
+  .availabilityPanel { padding: 11px; }
+  .availabilityHeading h2 { font-size: 10px; }
+  .availabilityHeading > div:first-child > p:last-child { margin-top: 4px; font-size: 8px; }
+  .availabilityGarageLane { grid-template-rows: minmax(max-content, 1fr); }
+  .garageClassSeparator { grid-row: span 1; }
+}
 
-  .availabilityCompactCard {
-    height: 180px;
-    min-height: 140px;
-    grid-template-rows: 22px repeat(4, minmax(0, 1fr)) 28px;
-  }
+/* Smaller card art on short phones (SE) */
+@media (max-width: 680px) and (max-height: 700px) {
+  .availabilityCompactCard { height: 150px; }
+  .availabilityGarageCard .availabilityCompactCard { flex-basis: 150px; }
+}
 
-  .availabilityGarageCardActions {
-    gap: 4px;
-  }
-
-  .availabilityGarageCardActions button {
-    min-height: 24px;
-    padding: 4px 6px;
-  }
-
-  .availabilityFootnote {
-    margin-top: 8px;
-  }
+/* Touch devices: keep last so height rules can't shrink tap targets */
+@media (pointer: coarse) {
+  .availabilityGarageCardActions button { min-height: 36px; font-size: 10px; }
+  .garageFilterOptions button { min-height: 36px; }
+  .garageSearch input { font-size: 10px; } /* stops iOS zoom on focus */
 }
