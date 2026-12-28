@@ -120,3 +120,92 @@
 .rowActions { display: flex; align-items: center; gap: 8px; }
 .emptyState { padding: 40px 16px !important; color: var(--muted) !important; text-align: center; }
 .listFooter { margin: 0; padding: 12px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+
+/* =========================================================
+   RACE CONTROL layout (overrides the rules above)
+   ========================================================= */
+.page {
+  --panel: rgba(17, 18, 52, .9);
+  background:
+    linear-gradient(115deg, transparent 62%, rgba(188, 19, 254, .09) 62% 70%, transparent 70% 73%, rgba(53, 214, 255, .07) 73% 76%, transparent 76%) fixed,
+    repeating-linear-gradient(0deg, transparent 0 39px, rgba(128, 166, 255, .05) 39px 40px),
+    repeating-linear-gradient(90deg, transparent 0 39px, rgba(128, 166, 255, .05) 39px 40px),
+    #08091c;
+}
+
+/* checkered flag strip under the header */
+.header { border-bottom: 0; padding-block: 14px; }
+.header::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 8px;
+  background: repeating-conic-gradient(#fff 0 25%, #111 0 50%) 0 0 / 8px 8px;
+  opacity: .7;
+}
+
+.content { width: calc(100% - 64px); padding-top: 34px; }
+
+/* tabs become a sidebar */
+.content:has(> .sectionTabs) { display: grid; grid-template-columns: 210px minmax(0, 1fr); column-gap: 28px; align-content: start; }
+.content:has(> .sectionTabs) > * { grid-column: 2; }
+.content > .sectionTabs {
+  grid-column: 1;
+  grid-row: 1 / span 20;
+  position: sticky;
+  top: 100px;
+  align-self: start;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  border: 0;
+}
+.sectionTab {
+  padding: 16px 20px;
+  border: 0;
+  border-radius: 0;
+  background: var(--panel);
+  text-align: left;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  clip-path: polygon(0 0, 100% 0, 92% 100%, 0 100%);
+}
+.sectionTab:hover { background: #232766; }
+.sectionTabActive, .sectionTabActive:hover { background: linear-gradient(100deg, #bc13fe, #3b6cff); color: #fff; }
+.page .sectionTab:focus-visible { outline-offset: -4px; }
+
+.pageHeading h2 { font-size: 40px; font-weight: 1000; text-transform: uppercase; text-shadow: 3px 3px 0 rgba(188, 19, 254, .6); }
+
+/* scoreboard */
+.statCard { position: relative; flex-direction: column-reverse; align-items: flex-start; overflow: hidden; padding: 16px 22px; border-left-width: 6px; }
+.statCard::after { content: ""; position: absolute; inset: 0 0 0 65%; background: repeating-linear-gradient(115deg, rgba(128, 166, 255, .14) 0 12px, transparent 12px 24px); }
+.statCard strong { margin: 0; font-size: 46px; font-weight: 1000; line-height: 1; font-variant-numeric: tabular-nums; }
+.statCard span { text-transform: uppercase; letter-spacing: .1em; font-weight: 800; }
+.statCard:nth-child(1) { border-left-color: #35d6ff; }
+.statCard:nth-child(2) { border-left-color: #bc13fe; }
+.statCard:nth-child(3) { border-left-color: #ffd000; }
+
+.listPanel { border-top: 4px solid #3b6cff; }
+.primaryButton { font-style: italic; text-transform: uppercase; box-shadow: 0 0 16px rgba(53, 214, 255, .5); }
+.table tbody tr:hover td:first-child { box-shadow: inset 4px 0 #bc13fe; }
+
+/* closable forms slide in from the right */
+.formPanel:has(.closeButton) {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 50;
+  width: 460px;
+  margin: 0;
+  padding: 24px;
+  overflow-y: auto;
+  border-width: 0 0 0 4px;
+  border-color: #35d6ff;
+  border-radius: 0;
+  background: #0f1036;
+  box-shadow: -24px 0 60px rgba(0, 0, 0, .65);
+  animation: slideIn .22s ease-out;
+}
+.formPanel:has(.closeButton) .formGrid { grid-template-columns: 1fr; }
+@keyframes slideIn { from { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .formPanel:has(.closeButton) { animation: none; } }

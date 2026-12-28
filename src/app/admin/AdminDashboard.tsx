@@ -887,7 +887,7 @@ export default function AdminDashboard({
         <div className={styles.brand}>
           <div className={styles.logo} />
           <div>
-            <p className={styles.eyebrow}>ASPHALT GAUNTLET</p>
+            <p className={styles.eyebrow}>ALU GAUNTLET</p>
             <h1>Admin Dashboard</h1>
           </div>
         </div>

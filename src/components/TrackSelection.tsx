@@ -1156,7 +1156,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
     <div className={styles.shell}>
       <header className={styles.header}>
         <div className={styles.brandMark}>
-          <img src="/images/gauntlet-badge.png" alt="Asphalt Gauntlet" />
+          <img src="/images/gauntlet-badge.png" alt="ALU Gauntlet" />
         </div>
         <div className={styles.brandCopy}>
           <p className={styles.eyebrow}>AGLO - ALU Gauntlet Lineup Optimizer</p>
