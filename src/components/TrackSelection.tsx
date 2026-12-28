@@ -1424,9 +1424,8 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                 <div className={styles.trackCardTop}>
                   <div className={styles.trackMapLogo}>
                     {map?.logoUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
                       <img src={map.logoUrl ?? ""} alt="" />
-                    ) : <span>{map?.name.slice(0, 2).toUpperCase() ?? "AG"}</span>}
+                    ) : <span>{map?.name.slice(0, 2).toUpperCase() ?? ""}</span>}
                   </div>
                   <div className={styles.trackTitle}>
                     <small>{map?.name ?? `TRACK SLOT ${index + 1}`}</small>

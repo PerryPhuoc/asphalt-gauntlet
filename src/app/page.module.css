@@ -50,21 +50,6 @@
   font-size: 13px;
 }
 
-.adminLink {
-  margin-left: auto;
-  padding: 10px 16px;
-  border: 1px solid rgba(117, 154, 255, .55);
-  background: rgba(4, 8, 35, .6);
-  color: #dce6ff;
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: .12em;
-}
-
-.adminLink:hover {
-  background: rgba(70, 120, 245, .25);
-}
-
 .trackSection {
   min-width: 0;
 }
@@ -1168,10 +1153,11 @@
   padding-right: 5px;
   scrollbar-width: none;
 }
+
 .mapGroup {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: stretch;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: start;
   gap: 10px;
   padding: 12px 0;
   border-bottom: 1px solid rgba(117, 154, 255, .22);
@@ -1217,7 +1203,10 @@
 }
 
 .mapTrackGrid {
-  display: contents;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
 }
 
 .pickerTrack {
@@ -1390,11 +1379,6 @@
       font-size: 10px;
     }
   
-    .adminLink {
-      padding: 8px;
-      font-size: 8px;
-    }
-  
     .sectionHeading {
       margin-top: 20px;
     }
@@ -1553,17 +1537,18 @@
       gap: 7px;
     }
   
-    .mapGroupIdentity img,
+    .mapItem img,
     .mapInitial {
       width: 44px;
       height: 44px;
     }
   
-    .mapGroupIdentity strong {
+    .mapItem strong {
       font-size: 8px;
     }
   
     .mapTrackGrid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 5px;
     }
   
@@ -1573,6 +1558,10 @@
     }
   
     .pickerTrack span {
+      font-size: 9px;
+    }
+
+    .trackName {
       font-size: 9px;
     }
   
