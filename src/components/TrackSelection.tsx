@@ -1387,11 +1387,12 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                             {isFirstVisibleConfiguration && (
                               <button
                                 type="button"
-                                onClick={() =>
+                                className={
                                   isCarDisabled
-                                    ? enableCar(car.id)
-                                    : disableCar(car.id)
+                                    ? availabilityStyles.carAddButton
+                                    : availabilityStyles.carRemoveButton
                                 }
+                                onClick={() => (isCarDisabled ? enableCar(car.id) : disableCar(car.id))}
                               >
                                 {isCarDisabled ? "HAVE THIS CAR" : "DON'T HAVE THIS CAR"}
                               </button>

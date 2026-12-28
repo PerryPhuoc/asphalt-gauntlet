@@ -283,7 +283,10 @@
 }
 .availabilityGarageCard .availabilityCompactCard { flex: 0 0 180px; width: 100%; min-width: 0; }
 
+/* ---------- Garage card actions ---------- */
 .availabilityGarageCardActions { display: flex; flex-direction: column; gap: 5px; margin-top: auto; }
+
+/* Base (also the "not upgraded" state) */
 .availabilityGarageCardActions button {
   width: 100%;
   min-height: 29px;
@@ -298,7 +301,23 @@
   cursor: pointer;
   touch-action: manipulation;
 }
-.availabilityGarageCardActions button:disabled { background-color: red; opacity: .35; cursor: not-allowed; }
+
+/* Upgrade states */
+.availabilityGarageCardActions button.availabilityRuleActive { border-color: #4ade80; background: #14532d; color: #dcfce7; }
+.availabilityGarageCardActions button.availabilityInheritedDisabled { border: 1px dashed #fbbf24; background: #422006; color: #fde68a; }
+
+/* Car actions */
+.availabilityGarageCardActions button.carRemoveButton { border-color: #f87171; background: transparent; color: #fca5a5; }
+.availabilityGarageCardActions button.carAddButton { border-color: #22d3ee; background: #164e63; color: #cffafe; }
+
+/* Car not owned: keep after the state colors */
+.availabilityGarageCardActions button:disabled {
+  border-color: #6b7280;
+  background: #374151;
+  color: #d1d5db;
+  opacity: .5;
+  cursor: not-allowed;
+}
 
 /* ---------- 7. Car list / configurations ---------- */
 .availabilityMaxStar { margin: 12px 0 0; }
