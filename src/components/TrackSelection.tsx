@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -506,7 +507,7 @@ function CarCard({
           {isDefault && <span className={styles.defaultBadge}>DEFAULT</span>}
         </>
       )}
-      {onDisable && <button className={styles.disableCarButton} type="button" onClick={() => onDisable(car.id)}>DISABLE</button>}
+      {onDisable && <button className={styles.disableCarButton} type="button" onClick={() => onDisable(configuration.id)}>DISABLE</button>}
     </article>
   );
 }
@@ -744,7 +745,7 @@ function ResultRow({
 
   return (
     <>
-      <div className={styles.rankLabel}>
+      <div className={styles.rankLabel} data-rank={lineup.rank}>
         <strong># TOP {lineup.rank}</strong>
       </div>
       <section className={styles.resultRow}>
@@ -809,6 +810,8 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
   const [resultHeight, setResultHeight] = useState<number | null>(null);
   const firstResultRef = useRef<HTMLDivElement>(null);
   const garageScrollRef = useRef<HTMLDivElement>(null);
+  const [worstFirst, setWorstFirst] = useState(false);
+  const resultsViewportRef = useRef<HTMLDivElement>(null);
 
   const trackById = useMemo(() => new Map(tracks.map((track) => [track.id, track])), [tracks]);
   const availableCandidates = useMemo(() => {
@@ -890,6 +893,40 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
   }, [allTracksSelected, availableCandidates, slots, targetTimes]);
 
   const lineups = optimizerOutput?.lineups ?? EMPTY_OPTIMIZER_LINEUPS;
+  const displayLineups = useMemo(
+    () =>
+      worstFirst
+        ? [...lineups].sort(
+            (a, b) => b.distinctCarCount - a.distinctCarCount || b.rank - a.rank,
+          )
+        : lineups,
+    [lineups, worstFirst],
+  );
+  const [fog, setFog] = useState({ top: false, bottom: false });
+
+  const updateFog = useCallback(() => {
+    const el = resultsViewportRef.current;
+    if (!el) return;
+    const top = el.scrollTop > 4;
+    const bottom = el.scrollHeight - el.clientHeight - el.scrollTop > 4;
+    setFog((c) => (c.top === top && c.bottom === bottom ? c : { top, bottom }));
+  }, []);
+
+  useEffect(() => {
+    const el = resultsViewportRef.current;
+    if (!el) return;
+  
+    const frame = requestAnimationFrame(updateFog);
+    const observer = new ResizeObserver(updateFog);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+  
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  });
+    
   const selectedTrackNames = slots.map((slot) =>
     slot.trackId
       ? trackById.get(slot.trackId)?.name ?? "UNKNOWN TRACK"
@@ -991,7 +1028,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
     const observer = new ResizeObserver(updateHeight);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [lineups.length, optimizerOutput]);
+  }, [lineups.length, optimizerOutput, worstFirst]);
 
   function updateSlotTime(index: number, time: TimeSegments, hasTypedInput: boolean) {
     setSlots((current) => current.map((slot, slotIndex) =>
@@ -1013,6 +1050,11 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
     ));
   }
 
+  function toggleOrder() {
+    setWorstFirst((current) => !current);
+    resultsViewportRef.current?.scrollTo({ top: 0 });
+  }
+
   function saveAvailability(next: AvailabilitySettings) {
     writeAvailabilitySettings(next);
   }
@@ -1021,6 +1063,16 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
     saveAvailability({
       ...availability,
       disabledCarIds: [...new Set([...availability.disabledCarIds, carId])],
+    });
+  }
+
+  function toggleConfiguration(configurationId: string) {
+    const ids = availability.disabledConfigurationIds;
+    saveAvailability({
+      ...availability,
+      disabledConfigurationIds: ids.includes(configurationId)
+        ? ids.filter((id) => id !== configurationId)
+        : [...ids, configurationId],
     });
   }
 
@@ -1317,6 +1369,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                     }, index) => {
                       const configuration = candidate.configuration;
                       const isCarDisabled = availability.disabledCarIds.includes(car.id);
+                      const isConfigOff = availability.disabledConfigurationIds.includes(configuration.id);
 
                       const hasRule = availability.disabledProgressions.some((item) =>
                         item.carId === car.id &&
@@ -1330,7 +1383,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                       const available =
                         applyAvailability(
                           [candidate as PublicOptimizerCandidate & AvailabilityCandidate],
-                          availability
+                          { ...availability, disabledConfigurationIds: [] }
                         )[0]?.isAvailable ?? false;
 
                       const previousClass = visibleConfigurations[index - 1]?.car.class;
@@ -1369,19 +1422,27 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                               type="button"
                               disabled={isCarDisabled}
                               className={
-                                !available && !hasRule
-                                  ? availabilityStyles.availabilityInheritedDisabled
+                                isConfigOff
+                                  ? availabilityStyles.carAddButton
                                   : hasRule
                                     ? availabilityStyles.availabilityRuleActive
-                                    : ""
+                                    : !available
+                                      ? availabilityStyles.availabilityInheritedDisabled
+                                      : ""
                               }
-                              onClick={() => toggleFixedProgression(candidate)}
-                            >
-                              {hasRule
-                                ? "HAVE UPGRADED TO HERE"
-                                : available
-                                  ? "NOT UPGRADED TO HERE"
-                                  : "LOCKED DUE TO LOWER RULE"}
+                              onClick={() =>
+                                isConfigOff
+                                  ? toggleConfiguration(configuration.id)
+                                  : toggleFixedProgression(candidate)
+                              }
+                              >
+                                {isConfigOff
+                                  ? "RE-ENABLE THIS SETUP"
+                                  : hasRule
+                                    ? "HAVE UPGRADED TO HERE"
+                                    : available
+                                      ? "NOT UPGRADED TO HERE"
+                                      : "LOCKED DUE TO LOWER RULE"}
                             </button>
 
                             {isFirstVisibleConfiguration && (
@@ -1464,45 +1525,53 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
             {canShowResults
               ? activeTargetCount === 0
                 ? "ALL SELECTED TRACKS"
-                : `${activeTargetCount} TARGETED TRACK${activeTargetCount === 1 ? "" : "S"}`
+                : `${activeTargetCount} TARGETED TIME TRACK${activeTargetCount === 1 ? "" : "S"}`
               : "AWAITING INPUT"}
           </p>
+          {availabilityLoaded && lineups.length > 1 && (
+            <button type="button" className={styles.sortToggle} onClick={toggleOrder}>
+              ⇅ {worstFirst ? "WORST → BEST" : "BEST → WORST"}
+            </button>
+          )}
         </div>
-        <div
-          className={styles.resultsViewport}
-          style={resultHeight ? { height: `${resultHeight}px` } : undefined}
-        >
-          {!availabilityLoaded && (
-            <div className={styles.resultsPlaceholder}>LOADING SAVED AVAILABILITY...</div>
-          )}
-          {availabilityLoaded && !allTracksSelected && (
-            <div className={styles.resultsPlaceholder}>SELECT FIVE DISTINCT TRACKS TO CONTINUE.</div>
-          )}
-          {availabilityLoaded && canShowResults && lineups.length > 0 && (
-            <div className={styles.resultsList}>
-              {lineups.map((lineup, index) => (
-                <div ref={index === 0 ? firstResultRef : undefined} key={lineup.identity}>
-                  <ResultRow
-                    lineup={lineup}
-                    selectedMembers={selectedMembers}
-                    candidateById={candidateById}
-                    selectedTrackNames={selectedTrackNames}
-                    onSelectTieMember={selectTieMember}
-                    onDisableCar={disableCar}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-          {availabilityLoaded && canShowResults && lineups.length === 0 && notification && (
-            <div className={styles.notification} role="status">
-              <span>NO LINEUP AVAILABLE</span>
-              <strong>{notification.message}</strong>
-            </div>
-          )}
-          {availabilityLoaded && canShowResults && lineups.length === 0 && !notification && (
-            <div className={styles.resultsPlaceholder}>NO LINEUPS AVAILABLE.</div>
-          )}
+        <div className={styles.resultsFrame} data-top={fog.top} data-bottom={fog.bottom}>
+          <div
+            ref={resultsViewportRef}
+            className={styles.resultsViewport}
+            style={resultHeight ? { height: `${resultHeight}px` } : undefined}
+          >
+            {!availabilityLoaded && (
+              <div className={styles.resultsPlaceholder}>LOADING SAVED AVAILABILITY...</div>
+            )}
+            {availabilityLoaded && !allTracksSelected && (
+              <div className={styles.resultsPlaceholder}>SELECT FIVE DISTINCT TRACKS TO CONTINUE.</div>
+            )}
+            {availabilityLoaded && canShowResults && lineups.length > 0 && (
+              <div className={styles.resultsList}>
+                {displayLineups.map((lineup, index) => (
+                  <div ref={index === 0 ? firstResultRef : undefined} key={lineup.identity}>
+                    <ResultRow
+                      lineup={lineup}
+                      selectedMembers={selectedMembers}
+                      candidateById={candidateById}
+                      selectedTrackNames={selectedTrackNames}
+                      onSelectTieMember={selectTieMember}
+                      onDisableCar={toggleConfiguration}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+            {availabilityLoaded && canShowResults && lineups.length === 0 && notification && (
+              <div className={styles.notification} role="status">
+                <span>NO LINEUP AVAILABLE</span>
+                <strong>{notification.message}</strong>
+              </div>
+            )}
+            {availabilityLoaded && canShowResults && lineups.length === 0 && !notification && (
+              <div className={styles.resultsPlaceholder}>NO LINEUPS AVAILABLE.</div>
+            )}
+          </div>
         </div>
       </section>
 

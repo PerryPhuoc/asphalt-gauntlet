@@ -19,11 +19,13 @@ export interface DisabledProgression {
 export interface AvailabilitySettings {
   disabledCarIds: string[];
   disabledProgressions: DisabledProgression[];
+  disabledConfigurationIds: string[];
 }
 
 export const DEFAULT_AVAILABILITY_SETTINGS: AvailabilitySettings = {
   disabledCarIds: [],
   disabledProgressions: [],
+  disabledConfigurationIds: [],
 };
 
 export const AVAILABILITY_STORAGE_KEY = "asphalt-gauntlet:availability:v1";
@@ -51,6 +53,7 @@ export interface AvailabilityCandidate extends OptimizerCandidate {
       class: CarClass;
       maxStarLevel: number;
     };
+    id: string;
   };
 }
 
@@ -196,7 +199,13 @@ export function normalizeAvailabilitySettings(
       })
     : [];
 
-  return { disabledCarIds, disabledProgressions };
+    const disabledConfigurationIds = Array.isArray(candidate.disabledConfigurationIds)
+    ? candidate.disabledConfigurationIds.filter(
+        (id): id is string => typeof id === "string" && id.length > 0,
+      )
+    : [];
+  
+  return { disabledCarIds, disabledProgressions, disabledConfigurationIds };
 }
 
 export function readAvailabilitySettings(): AvailabilitySettings {
@@ -231,11 +240,13 @@ export function applyAvailability<T extends AvailabilityCandidate>(
 ): T[] {
   const normalized = normalizeAvailabilitySettings(settings);
   const disabledCars = new Set(normalized.disabledCarIds);
+  const disabledConfigs = new Set(normalized.disabledConfigurationIds);
 
   return candidates.map((candidate) => ({
     ...candidate,
     isAvailable:
       !disabledCars.has(candidate.carId) &&
+      !disabledConfigs.has(candidate.configuration.id) &&
       !isProgressionDisabled(candidate, normalized.disabledProgressions),
   }));
 }

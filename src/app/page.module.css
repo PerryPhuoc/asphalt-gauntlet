@@ -567,6 +567,42 @@
   font-weight: 1000;
 }
 
+.resultsFrame { position: relative; }
+.resultsFrame::before,
+.resultsFrame::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  height: 70px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .2s;
+}
+.resultsFrame::before { top: 0; background: linear-gradient(to bottom, rgba(130, 90, 255, .8), rgba(130, 90, 255, .25) 45%, transparent); }
+.resultsFrame::after { bottom: 0; background: linear-gradient(to top, rgba(130, 90, 255, .8), rgba(130, 90, 255, .25) 45%, transparent); }
+.resultsFrame[data-top="true"]::before,
+.resultsFrame[data-bottom="true"]::after { opacity: 1; }
+
+#results-title { white-space: nowrap; }
+.sectionHeading > p { margin-left: auto; }
+
+.sortToggle {
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 6px 12px;
+  border: 1px solid #80a6ff;
+  border-radius: 5px;
+  background: #080e3b;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .08em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
 @media (max-width: 520px) {
   .mapGroup {
     gap: 6px;
@@ -653,28 +689,36 @@
 }
 
 .rankLabel {
-  display: flex;
-  flex-direction: column;
-  align-items: left;
-  padding-left: 2%;
-  justify-content: center;
-  gap: 5px;
-  background: linear-gradient(165deg, black, #2787db, transparent, transparent, transparent);
-  border-radius: 5px;
-}
+  --from: #7c3aed;
+  --to: #2787db;
+  --ink: #fff;
+  --shade: rgba(0, 0, 0, .55);
 
-.rankLabel span {
-  color: #91adf2;
-  font-size: 8px;
-  font-weight: 900;
-  letter-spacing: .12em;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+  padding: 8px 14px;
+  border-left: 6px solid var(--from);
+  border-radius: 5px;
+  background:
+    linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .35) 34%, transparent 38%),
+    linear-gradient(90deg, var(--from), var(--to) 45%, transparent 90%);
 }
 
 .rankLabel strong {
-  color: #fff;
+  color: var(--ink);
   font-size: 22px;
   font-style: italic;
+  font-weight: 1000;
+  letter-spacing: .08em;
+  white-space: nowrap;
+  text-shadow: 0 2px 0 var(--shade);
 }
+
+.rankLabel[data-rank="1"] { --from: #fff3a0; --to: #ffb800; --ink: #2a1a00; --shade: rgba(255, 255, 255, .6); }
+.rankLabel[data-rank="2"] { --from: #fff; --to: #9fb0c8; --ink: #111827; --shade: rgba(255, 255, 255, .6); }
+.rankLabel[data-rank="3"] { --from: #ffc9a0; --to: #c4662d; --ink: #2b1003; --shade: rgba(255, 255, 255, .4); }
 
 .lineupCards {
   display: grid;
@@ -773,10 +817,10 @@
   grid-row: 1;
   display: grid;
   place-items: center;
-  color: #fff;
+  color: black;
   font-size: 18px;
   font-weight: 1000;
-  background: linear-gradient(115deg, black 70%, transparent, transparent, transparent, transparent);
+  background: linear-gradient(115deg, white 70%, transparent, transparent, transparent, transparent);
   margin-top: -3px;
   margin-left: -13px;
 }
