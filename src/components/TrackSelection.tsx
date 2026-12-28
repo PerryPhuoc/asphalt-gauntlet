@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  useTransition,
   type ChangeEvent,
   type KeyboardEvent,
   type MouseEvent,
@@ -781,6 +782,35 @@ function ResultRow({
   );
 }
 
+function CarLoader() {
+  return (
+    <div className={styles.carLoader} role="status" aria-label="Calculating lineups">
+      <div className={styles.stage}>
+        <div className={styles.speedLines} />
+        <svg className={styles.racer} viewBox="0 0 220 70" aria-hidden="true">
+          <path className={styles.flame} fill="#35d6ff" d="M20 46 L0 50 L20 54Z" />
+          <path fill="#141a3d" stroke="#80a6ff" strokeWidth="1.5"
+            d="M16 54V40l10-4-6-10 24 6 38-16q22-6 46 2l30 14 44 7q12 4 12 12v3H16z" />
+          <path fill="#35d6ff" opacity=".75" d="M80 31l20-12q18-4 32 2l20 11z" />
+          <path fill="none" stroke="#bc13fe" strokeWidth="3" d="M24 46h70l20-6h62l30 6" />
+          <path fill="#fff" d="M196 46l14 4-14 1z" />
+          {[58, 170].map((x) => (
+            <g key={x}>
+              <circle cx={x} cy="54" r="14" fill="#05060f" />
+              <g className={styles.wheel}>
+                <circle cx={x} cy="54" r="9" fill="none" stroke="#35d6ff" strokeWidth="2" />
+                <path stroke="#fff" strokeWidth="2"
+                  d={`M${x - 8} 54h16M${x} 46v16M${x - 6} 48l12 12M${x + 6} 48l-12 12`} />
+              </g>
+            </g>
+          ))}
+        </svg>
+        <div className={styles.road} />
+      </div>
+      <span>TUNING YOUR LINEUP...</span>
+    </div>
+  );
+}
 
 export default function TrackSelection({ maps, tracks, candidates }: Props) {
   const [slots, setSlots] = useState<TrackSlot[]>(emptySlots);
@@ -812,6 +842,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
   const garageScrollRef = useRef<HTMLDivElement>(null);
   const [worstFirst, setWorstFirst] = useState(false);
   const resultsViewportRef = useRef<HTMLDivElement>(null);
+  const [isSorting, startSort] = useTransition();
 
   const trackById = useMemo(() => new Map(tracks.map((track) => [track.id, track])), [tracks]);
   const availableCandidates = useMemo(() => {
@@ -880,17 +911,28 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
   }), [slots]);
   const activeTargetCount = targetTimes.filter((time) => time !== null).length;
 
-  const optimizerOutput: OptimizerOutput | null = useMemo(() => {
-    if (!allTracksSelected) return null;
+  const query = useMemo(
+    () => ({ slots, targetTimes, availableCandidates }),
+    [slots, targetTimes, availableCandidates],
+  );
+  const [applied, setApplied] = useState(query);
+  const isCalculating = allTracksSelected && query !== applied;
   
+  useEffect(() => {
+    const timer = setTimeout(() => setApplied(query), 600);
+    return () => clearTimeout(timer);
+  }, [query]);
+  
+  const optimizerOutput: OptimizerOutput | null = useMemo(() => {
+    if (!applied.slots.every((slot) => slot.trackId !== null)) return null;
     return optimizeLineups({
-      tracks: slots.map((slot, index) => ({
+      tracks: applied.slots.map((slot, index) => ({
         trackId: slot.trackId as string,
-        targetTimeMs: targetTimes[index],
+        targetTimeMs: applied.targetTimes[index],
       })),
-      candidates: availableCandidates,
+      candidates: applied.availableCandidates,
     });
-  }, [allTracksSelected, availableCandidates, slots, targetTimes]);
+  }, [applied]);
 
   const lineups = optimizerOutput?.lineups ?? EMPTY_OPTIMIZER_LINEUPS;
   const displayLineups = useMemo(
@@ -927,7 +969,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
     };
   });
     
-  const selectedTrackNames = slots.map((slot) =>
+  const selectedTrackNames = applied.slots.map((slot) =>
     slot.trackId
       ? trackById.get(slot.trackId)?.name ?? "UNKNOWN TRACK"
       : "SELECT TRACK",
@@ -1051,7 +1093,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
   }
 
   function toggleOrder() {
-    setWorstFirst((current) => !current);
+    startSort(() => setWorstFirst((current) => !current));
     resultsViewportRef.current?.scrollTo({ top: 0 });
   }
 
@@ -1107,7 +1149,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
     setSelectedMembers((current) => ({ ...current, [key]: recordId }));
   }
 
-  const canShowResults = allTracksSelected;
+  const canShowResults = allTracksSelected && optimizerOutput !== null;
   const notification = optimizerOutput?.notification ?? null;
 
   return (
@@ -1517,20 +1559,20 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
           })}
         </div>
       </section>
-
+      
       <section className={styles.resultsSection} aria-labelledby="results-title">
+        {isCalculating && <CarLoader />}
         <div className={styles.sectionHeading}>
           <div><span>02</span><h2 id="results-title">RECOMMENDED LINEUPS</h2></div>
           <p>
             {canShowResults
               ? activeTargetCount === 0
-                ? "ALL SELECTED TRACKS"
-                : `${activeTargetCount} TARGETED TIME TRACK${activeTargetCount === 1 ? "" : "S"}`
               : "AWAITING INPUT"}
           </p>
           {availabilityLoaded && lineups.length > 1 && (
-            <button type="button" className={styles.sortToggle} onClick={toggleOrder}>
-              ⇅ {worstFirst ? "WORST → BEST" : "BEST → WORST"}
+            <button type="button" className={styles.sortToggle} onClick={toggleOrder} disabled={isSorting}>
+              {isSorting ? <span className={styles.spinner} /> : "⇅"}{" "}
+              {worstFirst ? "WORST → BEST" : "BEST → WORST"}
             </button>
           )}
         </div>
