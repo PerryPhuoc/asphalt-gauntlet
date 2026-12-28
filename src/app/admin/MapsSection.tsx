@@ -19,7 +19,7 @@ type Editor =
 type Result = { success: boolean; message: string };
 type Confirm = { text: string; action: () => Promise<Result>; onDone?: () => void };
 
-function Popup({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Popup({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -33,7 +33,7 @@ function Popup({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-function ImageField({ label, folder, value, onChange, onBusy }: {
+export function ImageField({ label, folder, value, onChange, onBusy }: {
   label: string; folder: string; value: string;
   onChange: (url: string) => void; onBusy: (busy: boolean) => void;
 }) {
