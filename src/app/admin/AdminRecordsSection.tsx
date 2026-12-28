@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   hardDeleteRecord,
@@ -13,7 +13,6 @@ import ConfigurationEditor, {
   type ConfigurationValues,
 } from "./ConfigurationEditor";
 import {
-  type EvoPartCategoryValue,
   type EvoWeightValue,
   type FixedProgressionValue,
   type NonFixedProgressionValue,
@@ -26,6 +25,15 @@ import {
   validateRecordTimes,
 } from "@/lib/time";
 import styles from "./admin.module.css";
+import RecordsBoard from "./RecordsBoard";
+import { Popup } from "./MapsSection";
+import type { MapItem } from "./MapsSection";
+import type { CarItem } from "./AdminDashboard";
+import popup from "./cars.module.css";
+import ui from "./records.module.css";
+
+type CarOption = CarItem;
+type MapOption = MapItem;
 
 type ConfigurationItem = {
   id: string;
@@ -35,34 +43,6 @@ type ConfigurationItem = {
   nonFixedProgression: NonFixedProgressionValue;
   evoWeight: EvoWeightValue | null;
   isActive: boolean;
-};
-
-type CarOption = {
-  id: string;
-  brand: string;
-  name: string;
-  maxStarLevel: number;
-  isActive: boolean;
-  configurations: ConfigurationItem[];
-  evoParts: {
-    id: string;
-    name: string;
-    category: EvoPartCategoryValue;
-    isActive: boolean;
-  }[];
-};
-
-type MapOption = {
-  id: string;
-  name: string;
-  isActive: boolean;
-  tracks: {
-    id: string;
-    mapId: string;
-    name: string;
-    imageUrl: string | null;
-    isActive: boolean;
-  }[];
 };
 
 type RecordItem = {
@@ -162,8 +142,6 @@ export default function AdminRecordsSection({
   const maps = mapsData ?? [];
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [recordSearch, setRecordSearch] = useState("");
-  const [recordStatusFilter, setRecordStatusFilter] = useState("all");
   const [recordFormOpen, setRecordFormOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<RecordItem | null>(null);
   const [recordForm, setRecordForm] = useState<RecordForm>(EMPTY_FORM);
@@ -171,6 +149,7 @@ export default function AdminRecordsSection({
   const [selectedDefaults, setSelectedDefaults] = useState<
     Record<string, string>
   >({});
+  const [confirm, setConfirm] = useState<{ text: string; action: () => void } | null>(null);
 
   const selectedMap = maps.find((map) => map.id === recordForm.mapId);
   const selectedCar = cars.find((car) => car.id === recordForm.carId);
@@ -197,27 +176,6 @@ export default function AdminRecordsSection({
       record.configurationId === recordForm.configurationId &&
       record.id !== editingRecord?.id,
   );
-
-  const filteredRecords = useMemo(() => {
-    const search = recordSearch.trim().toLowerCase();
-    return records.filter((record) => {
-      const matchesStatus =
-        recordStatusFilter === "all" ||
-        (recordStatusFilter === "active" && record.isActive) ||
-        (recordStatusFilter === "inactive" && !record.isActive);
-      const matchesSearch = [
-        record.track.map.name,
-        record.track.name,
-        record.configuration.car.brand,
-        record.configuration.car.name,
-        configurationLabel(record.configuration),
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(search);
-      return matchesStatus && matchesSearch;
-    });
-  }, [records, recordSearch, recordStatusFilter]);
 
   function startCreateRecord() {
     if (!recordDependenciesAvailable) return;
@@ -347,21 +305,11 @@ export default function AdminRecordsSection({
     });
   }
 
-  function handleRecordStatusChange(record: RecordItem) {
-    const nextStatus = !record.isActive;
-    if (
-      !nextStatus &&
-      !window.confirm(
-        `Deactivate the Record for ${record.configuration.car.brand} ${record.configuration.car.name} on ${record.track.name}?`,
-      )
-    ) {
-      return;
-    }
-
+  function runRecordAction(action: () => Promise<{ success: boolean; message: string }>) {
     setError("");
     setMessage("");
     startTransition(async () => {
-      const result = await setRecordActive(record.id, nextStatus);
+      const result = await action();
       if (!result.success) {
         setError(result.message);
         return;
@@ -370,26 +318,21 @@ export default function AdminRecordsSection({
       router.refresh();
     });
   }
+  
+  function recordName(record: RecordItem) {
+    return `${record.configuration.car.brand} ${record.configuration.car.name} on ${record.track.name}`;
+  }
+
+  function handleRecordStatusChange(record: RecordItem) {
+    const action = () => runRecordAction(() => setRecordActive(record.id, !record.isActive));
+    if (!record.isActive) return action(); // restore needs no confirm
+    setConfirm({ text: `Deactivate the Record for ${recordName(record)}?`, action });
+  }
 
   function handleHardDeleteRecord(record: RecordItem) {
-    if (
-      !window.confirm(
-        `Permanently delete the Record for ${record.configuration.car.brand} ${record.configuration.car.name} on ${record.track.name}?`,
-      )
-    ) {
-      return;
-    }
-
-    setError("");
-    setMessage("");
-    startTransition(async () => {
-      const result = await hardDeleteRecord(record.id);
-      if (!result.success) {
-        setError(result.message);
-        return;
-      }
-      setMessage(result.message);
-      router.refresh();
+    setConfirm({
+      text: `Permanently delete the Record for ${recordName(record)}?`,
+      action: () => runRecordAction(() => hardDeleteRecord(record.id)),
     });
   }
 
@@ -517,8 +460,9 @@ export default function AdminRecordsSection({
       )}
 
       {recordFormOpen && (
-        <section className={styles.formPanel}>
-          <div className={styles.formHeading}>
+        <Popup title={editingRecord ? "Edit record" : "New record"} onClose={closeRecordForm}>
+          <div className={`${popup.wide} ${ui.form}`}>
+            {error && <p className={styles.errorMessage} role="alert">{error}</p>}
             <div>
               <p className={styles.eyebrow}>RECORD DETAILS</p>
               <h3>{editingRecord ? "Edit Record" : "Create Record"}</h3>
@@ -762,134 +706,34 @@ export default function AdminRecordsSection({
               />
             </div>
           )}
-        </section>
+        </Popup>
       )}
 
-      <section className={styles.listPanel}>
-        <div className={styles.toolbar}>
-          <input
-            className={styles.searchInput}
-            type="search"
-            placeholder="Search Records..."
-            value={recordSearch}
-            onChange={(event) => setRecordSearch(event.target.value)}
-          />
-          <select
-            className={styles.filterSelect}
-            value={recordStatusFilter}
-            onChange={(event) => setRecordStatusFilter(event.target.value)}
-            aria-label="Filter Record status"
-          >
-            <option value="all">All Records</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
-        </div>
+      <RecordsBoard
+        cars={cars}
+        maps={maps}
+        records={records}
+        busy={isPending}
+        canEdit={recordDependenciesAvailable}
+        onEdit={startEditRecord}
+        onToggle={handleRecordStatusChange}
+        onDelete={handleHardDeleteRecord}
+        onAdd={(mapId, trackId) => {
+          startCreateRecord();
+          setRecordForm((current) => ({ ...current, mapId, trackId }));
+        }}
+      />
 
-        <div className={styles.tableWrapper}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>Track</th>
-                <th>Car / Configuration</th>
-                <th>Best / Average</th>
-                <th>Video</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredRecords.map((record) => (
-                <tr key={record.id}>
-                  <td>
-                    {record.track.map.name} / {record.track.name}
-                  </td>
-                  <td>
-                    {record.configuration.car.brand}{" "}
-                    {record.configuration.car.name}
-                    <br />
-                    {configurationLabel(record.configuration)}
-                  </td>
-                  <td>
-                    {formatTimeMs(record.bestTimeMs)} /{" "}
-                    {formatTimeMs(record.averageTimeMs)}
-                  </td>
-                  <td>
-                    {record.youtubeUrl ? (
-                      <a
-                        href={record.youtubeUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Open link
-                      </a>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td>
-                    <span
-                      className={
-                        record.isActive
-                          ? styles.activeStatus
-                          : styles.inactiveStatus
-                      }
-                    >
-                      {record.isActive ? "Active" : "Inactive"}
-                    </span>
-                  </td>
-                  <td>
-                    <div className={styles.rowActions}>
-                      <button
-                        className={styles.textButton}
-                        type="button"
-                        onClick={() => startEditRecord(record)}
-                        disabled={
-                          isPending || !recordDependenciesAvailable
-                        }
-                      >
-                        Edit
-                      </button>
-                      <button
-                        className={
-                          record.isActive
-                            ? styles.dangerButton
-                            : styles.restoreButton
-                        }
-                        type="button"
-                        onClick={() => handleRecordStatusChange(record)}
-                        disabled={isPending}
-                      >
-                        {record.isActive ? "Deactivate" : "Restore"}
-                      </button>
-                      {!record.isActive && (
-                        <button
-                          className={styles.dangerButton}
-                          type="button"
-                          onClick={() => handleHardDeleteRecord(record)}
-                          disabled={isPending}
-                        >
-                          Delete permanently
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {filteredRecords.length === 0 && (
-                <tr>
-                  <td colSpan={6} className={styles.emptyState}>
-                    No Records found.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        <p className={styles.listFooter}>
-          Showing {filteredRecords.length} of {records.length} Records
-        </p>
-      </section>
+      {confirm && (
+        <Popup title="Are you sure?" onClose={() => setConfirm(null)}>
+          <p>{confirm.text}</p>
+          <div className={styles.formActions}>
+            <button type="button" className={styles.secondaryButton} onClick={() => setConfirm(null)}>Cancel</button>
+            <button type="button" className={styles.dangerButton}
+              onClick={() => { confirm.action(); setConfirm(null); }}>Confirm</button>
+          </div>
+        </Popup>
+      )}
     </>
   );
 }
