@@ -9,6 +9,7 @@ import { formatTimeMs } from "@/lib/time";
 import styles from "./admin.module.css";
 import badge from "./configs.module.css";
 import ui from "./records.module.css";
+import JumpSearch from "./JumpSearch";
 
 type RecordItem = ComponentProps<typeof AdminRecordsSection>["records"][number];
 
@@ -29,7 +30,6 @@ export default function RecordsBoard({ cars, maps, records, busy, canEdit, onAdd
   const [trackId, setTrackId] = useState("");
   const [search, setSearch] = useState("");
 
-  // fall back to the records' own data if Maps failed to load
   const mapList: {
     id: string; name: string; logoUrl: string | null;
     tracks: { id: string; name: string; imageUrl: string | null }[];
@@ -48,7 +48,6 @@ export default function RecordsBoard({ cars, maps, records, busy, canEdit, onAdd
   const matches = records.filter((r) =>
     `${r.track.map.name} ${r.track.name} ${r.configuration.car.brand} ${r.configuration.car.name}`.toLowerCase().includes(query),
   );
-  // searching looks across every map
   const groups = (query ? mapList.flatMap((m) => m.tracks.map((t) => ({ m, t }))) : (map?.tracks ?? []).map((t) => ({ m: map, t })))
     .filter(({ t }) => query || !trackId || t.id === trackId)
     .map(({ m, t }) => ({ m, t, list: matches.filter((r) => r.trackId === t.id).sort((a, b) => a.bestTimeMs - b.bestTimeMs) }))
@@ -56,8 +55,9 @@ export default function RecordsBoard({ cars, maps, records, busy, canEdit, onAdd
 
   return (
     <>
-      <input className={`${styles.searchInput} ${ui.search}`} type="search" placeholder="Search map, track or car..."
-        value={search} onChange={(e) => setSearch(e.target.value)} />
+      <JumpSearch maps={mapList} value={search} onChange={setSearch}
+        placeholder="Search map, track or car..."
+        onJump={(nextMap, nextTrack) => { setMapId(nextMap); setTrackId(nextTrack); setSearch(""); }} />
 
       <div className={ui.row}>
         {mapList.map((m) => (

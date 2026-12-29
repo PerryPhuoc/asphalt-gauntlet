@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { saveMap, setMapActive, hardDeleteMap, saveTrack, setTrackActive, hardDeleteTrack } from "./actions";
 import styles from "./admin.module.css";
 import ui from "./maps.module.css";
+import JumpSearch from "./JumpSearch";
 
 export type TrackItem = { id: string; mapId: string; name: string; imageUrl: string | null; isActive: boolean };
 export type MapItem = {
@@ -99,7 +100,12 @@ export default function MapsSection({ maps }: { maps: MapItem[] }) {
   const [error, setError] = useState("");
 
   const selected = maps.find((map) => map.id === selectedId) ?? maps[0] ?? null;
-  const tracks = selected?.tracks.filter((t) => t.name.toLowerCase().includes(search.trim().toLowerCase())) ?? [];
+  const tracks = selected?.tracks ?? [];
+  const [found, setFound] = useState("");
+
+  useEffect(() => {
+    if (found) document.getElementById(`track-${found}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [found]);
 
   function open(next: Editor) { setError(""); setNotice(""); setEditor(next); }
   function ask(next: Confirm) { setError(""); setNotice(""); setConfirm(next); }
@@ -141,8 +147,9 @@ export default function MapsSection({ maps }: { maps: MapItem[] }) {
     <>
       <div className={styles.pageHeading}>
         <h2>Maps & Tracks</h2>
-        <input className={`${styles.searchInput} ${ui.search}`} type="search" placeholder="Search tracks in this map..."
-          value={search} onChange={(e) => setSearch(e.target.value)} />
+        <JumpSearch maps={maps} value={search} onChange={setSearch}
+          placeholder="Search any map or track..."
+          onJump={(mapId, trackId) => { setSelectedId(mapId); setFound(trackId); setSearch(""); }} />
       </div>
       {notice && <p className={styles.successMessage} role="status">{notice}</p>}
 
@@ -150,7 +157,7 @@ export default function MapsSection({ maps }: { maps: MapItem[] }) {
         {maps.map((map) => (
           <button key={map.id} type="button" className={ui.card} data-selected={selected?.id === map.id}
             data-off={!map.isActive} aria-pressed={selected?.id === map.id}
-            onClick={() => { setSelectedId(map.id); setSearch(""); }}>
+            onClick={() => { setSelectedId(map.id); setSearch(""); setFound(""); }}>
             {map.imageUrl ? <img src={map.imageUrl} alt="" /> : <span className={ui.blank}>NO IMAGE</span>}
             {map.logoUrl && <img className={ui.logo} src={map.logoUrl} alt="" />}
             <strong>{map.name}</strong>
@@ -186,7 +193,7 @@ export default function MapsSection({ maps }: { maps: MapItem[] }) {
 
           <div className={ui.trackGrid}>
             {tracks.map((track) => (
-              <article key={track.id} className={ui.tile} data-off={!track.isActive}>
+              <article key={track.id} className={ui.tile} data-off={!track.isActive} id={`track-${track.id}`} data-found={found === track.id}>
                 <button type="button" onClick={() => editTrack(selected.id, track)} aria-label={`Edit ${track.name}`}>
                   {track.imageUrl ? <img src={track.imageUrl} alt="" /> : <span className={ui.blank}>NO IMAGE</span>}
                   <strong>{track.name}</strong>

@@ -1,0 +1,5 @@
+.wrap { position: relative; width: 360px; margin-bottom: 14px; }
+.list { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 30; margin: 0; padding: 4px; list-style: none; border: 1px solid #35d6ff; border-radius: 6px; background: #0f1036; box-shadow: 0 16px 40px rgba(0, 0, 0, .6); }
+.list button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 10px; border: 0; border-radius: 4px; background: none; color: #f0f4ff; font: inherit; text-align: left; cursor: pointer; }
+.list button:hover, .list button:focus-visible, .list li:first-child button { background: #1c2a6b; }
+.list small { color: #a7b6e0; }

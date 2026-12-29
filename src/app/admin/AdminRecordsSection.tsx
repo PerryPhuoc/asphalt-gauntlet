@@ -30,20 +30,10 @@ import { Popup } from "./MapsSection";
 import type { MapItem } from "./MapsSection";
 import type { CarItem } from "./AdminDashboard";
 import popup from "./cars.module.css";
-import ui from "./records.module.css";
+import RecordPickers from "./RecordPickers";
 
 type CarOption = CarItem;
 type MapOption = MapItem;
-
-type ConfigurationItem = {
-  id: string;
-  carId: string;
-  fixedProgression: FixedProgressionValue;
-  starLevel: number | null;
-  nonFixedProgression: NonFixedProgressionValue;
-  evoWeight: EvoWeightValue | null;
-  isActive: boolean;
-};
 
 type RecordItem = {
   id: string;
@@ -118,14 +108,6 @@ function toTimeSegments(timeMs: number): TimeSegments {
   const [minutes, remainder] = formatTimeMs(timeMs).split(":");
   const [seconds, milliseconds] = remainder.split(".");
   return { minutes, seconds, milliseconds };
-}
-
-function configurationLabel(configuration: ConfigurationItem): string {
-  return `${configuration.fixedProgression}${
-    configuration.starLevel ? ` ${configuration.starLevel}★` : ""
-  } + ${configuration.nonFixedProgression}${
-    configuration.evoWeight ? ` ${configuration.evoWeight}` : ""
-  }`;
 }
 
 export default function AdminRecordsSection({
@@ -211,22 +193,6 @@ export default function AdminRecordsSection({
     setConfigurationFormOpen(false);
     setEditingRecord(null);
     setRecordForm(EMPTY_FORM);
-  }
-
-  function updateTime(
-    field: "bestTime" | "averageTime",
-    segment: keyof TimeSegments,
-    value: string,
-  ) {
-    if (!/^\d*$/.test(value)) return;
-    const limit = segment === "minutes" ? 1 : segment === "seconds" ? 2 : 3;
-    setRecordForm((current) => ({
-      ...current,
-      [field]: {
-        ...current[field],
-        [segment]: value.slice(0, limit),
-      },
-    }));
   }
 
   function handleSaveRecord(event: FormEvent<HTMLFormElement>) {
@@ -461,251 +427,67 @@ export default function AdminRecordsSection({
 
       {recordFormOpen && (
         <Popup title={editingRecord ? "Edit record" : "New record"} onClose={closeRecordForm}>
-          <div className={`${popup.wide} ${ui.form}`}>
-            {error && <p className={styles.errorMessage} role="alert">{error}</p>}
-            <div>
-              <p className={styles.eyebrow}>RECORD DETAILS</p>
-              <h3>{editingRecord ? "Edit Record" : "Create Record"}</h3>
-            </div>
-            <button
-              className={styles.closeButton}
-              type="button"
-              onClick={closeRecordForm}
-              disabled={isPending}
-              aria-label="Close form"
-            >
-              ×
-            </button>
-          </div>
+          <div className={popup.wide}>
+            <form onSubmit={handleSaveRecord} className={styles.carForm}>
+              <RecordPickers
+                maps={availableMaps}
+                tracks={availableTracks}
+                cars={availableCars}
+                configurations={availableConfigurations}
+                form={recordForm}
+                setForm={setRecordForm}
+                onCarChange={() => setConfigurationFormOpen(false)}
+              />
 
-          <form onSubmit={handleSaveRecord} className={styles.carForm}>
-            <div className={styles.formGrid}>
-              <label className={styles.field}>
-                <span>Map</span>
-                <select
-                  value={recordForm.mapId}
-                  disabled={!recordDependenciesAvailable}
-                  onChange={(event) =>
-                    setRecordForm((current) => ({
-                      ...current,
-                      mapId: event.target.value,
-                      trackId: "",
-                    }))
-                  }
-                  required
-                >
-                  <option value="">Select Map</option>
-                  {availableMaps.map((map) => (
-                    <option key={map.id} value={map.id}>
-                      {map.name}{map.isActive ? "" : " (Inactive)"}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {selectedCar?.isActive && (
+                <button className={styles.textButton} type="button" disabled={isPending}
+                  onClick={() => setConfigurationFormOpen((open) => !open)}>
+                  {configurationFormOpen ? "Cancel new setup" : "+ Create setup"}
+                </button>
+              )}
 
               <label className={styles.field}>
-                <span>Track</span>
-                <select
-                  value={recordForm.trackId}
-                  onChange={(event) =>
-                    setRecordForm((current) => ({
-                      ...current,
-                      trackId: event.target.value,
-                    }))
-                  }
-                  required
-                  disabled={
-                    !recordDependenciesAvailable || !recordForm.mapId
-                  }
-                >
-                  <option value="">Select Track</option>
-                  {availableTracks.map((track) => (
-                    <option key={track.id} value={track.id}>
-                      {track.name}{track.isActive ? "" : " (Inactive)"}
-                    </option>
-                  ))}
-                </select>
+                <span>YouTube link</span>
+                <input type="url" value={recordForm.youtubeUrl} placeholder="https://youtu.be/..."
+                  onChange={(event) => setRecordForm((current) => ({ ...current, youtubeUrl: event.target.value }))} />
               </label>
 
-              <label className={styles.field}>
-                <span>Car</span>
-                <select
-                  value={recordForm.carId}
-                  disabled={!recordDependenciesAvailable}
-                  onChange={(event) =>
-                    {
-                      setConfigurationFormOpen(false);
-                      setRecordForm((current) => ({
-                        ...current,
-                        carId: event.target.value,
-                        configurationId: "",
-                      }));
-                    }
-                  }
-                  required
-                >
-                  <option value="">Select Car</option>
-                  {availableCars.map((car) => (
-                    <option key={car.id} value={car.id}>
-                      {car.brand} {car.name}{car.isActive ? "" : " (Inactive)"}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {duplicateRecord && (
+                <div className={styles.errorMessage}>
+                  A Record already exists for this track and setup.{" "}
+                  <button className={styles.textButton} type="button" onClick={() => startEditRecord(duplicateRecord)}>
+                    Edit existing Record
+                  </button>
+                </div>
+              )}
+              {error && <p className={styles.errorMessage} role="alert">{error}</p>}
 
-              <label className={styles.field}>
-                <span>Configuration</span>
-                <select
-                  value={recordForm.configurationId}
-                  onChange={(event) =>
-                    setRecordForm((current) => ({
-                      ...current,
-                      configurationId: event.target.value,
-                    }))
-                  }
-                  required
-                  disabled={
-                    !recordDependenciesAvailable || !recordForm.carId
-                  }
-                >
-                  <option value="">Select Configuration</option>
-                  {availableConfigurations.map((configuration) => (
-                    <option key={configuration.id} value={configuration.id}>
-                      {configurationLabel(configuration)}
-                      {!configuration.isActive ? " (Inactive)" : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-
-            {selectedCar && selectedCar.isActive && (
-              <button
-                className={styles.textButton}
-                type="button"
-                onClick={() => setConfigurationFormOpen((open) => !open)}
-                disabled={isPending || !recordDependenciesAvailable}
-              >
-                {configurationFormOpen
-                  ? "Cancel New Configuration"
-                  : "+ Create Configuration"}
-              </button>
-            )}
-
-            {duplicateRecord && (
-              <div className={styles.errorMessage}>
-                A Record already exists for this Track and Configuration.{" "}
-                <button
-                  className={styles.textButton}
-                  type="button"
-                  onClick={() => startEditRecord(duplicateRecord)}
-                >
-                  Edit existing Record
+              <div className={styles.formActions}>
+                <button className={styles.secondaryButton} type="button" onClick={closeRecordForm} disabled={isPending}>
+                  Cancel
+                </button>
+                <button className={styles.primaryButton} type="submit"
+                  disabled={isPending || configurationFormOpen || !recordForm.trackId || !recordForm.configurationId || Boolean(duplicateRecord)}>
+                  {isPending ? "Saving..." : editingRecord ? "Save Record" : "Create Record"}
                 </button>
               </div>
+            </form>
+
+            {configurationFormOpen && selectedCar && (
+              <div className={styles.embeddedForm}>
+                <h4>Create setup</h4>
+                <ConfigurationEditor
+                  key={selectedCar.id}
+                  carId={selectedCar.id}
+                  maxStarLevel={selectedCar.maxStarLevel}
+                  parts={selectedCar.evoParts.filter((part) => part.isActive)}
+                  isPending={isPending}
+                  onSave={handleCreateConfiguration}
+                  onCancel={() => setConfigurationFormOpen(false)}
+                />
+              </div>
             )}
-
-            <div className={styles.formGrid}>
-              {(["bestTime", "averageTime"] as const).map((field) => (
-                <fieldset className={styles.field} key={field}>
-                  <legend>
-                    {field === "bestTime" ? "Best Time" : "Average Time"}{" "}
-                    (M:SS.mmm)
-                  </legend>
-                  <div className={styles.formGrid}>
-                    {(
-                      ["minutes", "seconds", "milliseconds"] as const
-                    ).map((segment) => (
-                      <label className={styles.field} key={segment}>
-                        <span>
-                          {segment === "minutes"
-                            ? "Minutes"
-                            : segment === "seconds"
-                              ? "Seconds"
-                              : "Milliseconds"}
-                        </span>
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          value={recordForm[field][segment]}
-                          onChange={(event) =>
-                            updateTime(field, segment, event.target.value)
-                          }
-                          maxLength={
-                            segment === "minutes"
-                              ? 1
-                              : segment === "seconds"
-                                ? 2
-                                : 3
-                          }
-                          required
-                        />
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              ))}
-            </div>
-
-            <label className={styles.field}>
-              <span>YouTube Reference Link</span>
-              <input
-                type="url"
-                value={recordForm.youtubeUrl}
-                onChange={(event) =>
-                  setRecordForm((current) => ({
-                    ...current,
-                    youtubeUrl: event.target.value,
-                  }))
-                }
-                placeholder="https://youtu.be/..."
-              />
-            </label>
-
-            <div className={styles.formActions}>
-              <button
-                className={styles.secondaryButton}
-                type="button"
-                onClick={closeRecordForm}
-                disabled={isPending}
-              >
-                Cancel
-              </button>
-              <button
-                className={styles.primaryButton}
-                type="submit"
-                disabled={
-                  isPending ||
-                  !recordDependenciesAvailable ||
-                  configurationFormOpen ||
-                  !recordForm.trackId ||
-                  !recordForm.configurationId ||
-                  Boolean(duplicateRecord)
-                }
-              >
-                {isPending
-                  ? "Saving..."
-                  : editingRecord
-                    ? "Save Record"
-                    : "Create Record"}
-              </button>
-            </div>
-          </form>
-
-          {configurationFormOpen && selectedCar && (
-            <div className={styles.embeddedForm}>
-              <h4>Create Configuration</h4>
-              <ConfigurationEditor
-                key={selectedCar.id}
-                carId={selectedCar.id}
-                maxStarLevel={selectedCar.maxStarLevel}
-                parts={selectedCar.evoParts.filter((part) => part.isActive)}
-                isPending={isPending}
-                onSave={handleCreateConfiguration}
-                onCancel={() => setConfigurationFormOpen(false)}
-              />
-            </div>
-          )}
+          </div>
         </Popup>
       )}
 
