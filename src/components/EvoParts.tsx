@@ -42,7 +42,7 @@ export function EvoParts({ candidate }: { candidate: PublicOptimizerCandidate })
               return (
                 <li key={slot} data-key={item?.isKeyPart ?? false}>
                   <span className={ui.art}>{item?.part.imageUrl && <img src={item.part.imageUrl} alt="" loading="lazy" />}</span>
-                  <span><small>{slot.replaceAll("_", " ")}</small>{item?.part.name ?? "Empty"}</span>
+                  <span><small>{slot.replaceAll("_", " ")}</small>{item?.part.name ?? "Optional"}</span>
                   {item?.isKeyPart && <em>★ KEY PART</em>}
                 </li>
               );

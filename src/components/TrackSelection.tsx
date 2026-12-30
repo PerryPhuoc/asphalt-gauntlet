@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -14,8 +13,6 @@ import {
 } from "react";
 import type {
   CarClass,
-  EvoPartCategory,
-  EvoWeight,
   MapSummary,
   TrackSummary,
 } from "@/lib/domain";
@@ -40,7 +37,6 @@ import {
 } from "@/lib/optimizer";
 import {
   EMPTY_TIME_SEGMENTS,
-  formatTimeMs,
   parseVisitorTarget,
   type TimeSegments,
 } from "@/lib/time";
@@ -52,10 +48,10 @@ import {
 import styles from "@/app/page.module.css";
 import { CarCard } from "./CarCard";
 import availabilityStyles from "./Availability.module.css";
-import { EvoParts } from "./EvoParts"
 import { useInfiniteList } from "./useInfiniteList";
 import { SiteHeader } from "./SiteHeader";
 import { AdSlot } from "./AdSlot";
+import { useScrollFog } from "./useScrollFog";
 
 type Props = {
   maps: MapSummary[];
@@ -798,11 +794,6 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
   const [applied, setApplied] = useState(query);
   const isCalculating = allTracksSelected && query !== applied;
   
-  useEffect(() => {
-    const timer = setTimeout(() => setApplied(query), 600);
-    return () => clearTimeout(timer);
-  }, [query]);
-  
   const optimizerOutput: OptimizerOutput | null = useMemo(() => {
     if (!applied.slots.every((slot) => slot.trackId !== null)) return null;
     return optimizeLineups({
@@ -815,6 +806,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
   }, [applied]);
 
   const lineups = optimizerOutput?.lineups ?? EMPTY_OPTIMIZER_LINEUPS;
+
   const displayLineups = useMemo(
     () =>
       worstFirst
@@ -824,38 +816,24 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
         : lineups,
     [lineups, worstFirst],
   );
-  const [fog, setFog] = useState({ top: false, bottom: false });
-
-  const updateFog = useCallback(() => {
-    const el = resultsViewportRef.current;
-    if (!el) return;
-    const top = el.scrollTop > 4;
-    const bottom = el.scrollHeight - el.clientHeight - el.scrollTop > 4;
-    setFog((c) => (c.top === top && c.bottom === bottom ? c : { top, bottom }));
-  }, []);
-
-  useEffect(() => {
-    const el = resultsViewportRef.current;
-    if (!el) return;
-  
-    const frame = requestAnimationFrame(updateFog);
-    const observer = new ResizeObserver(updateFog);
-    observer.observe(el);
-    if (el.firstElementChild) observer.observe(el.firstElementChild);
-  
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-    };
-  });
 
   const { count, setSentinel, reset } = useInfiniteList(resultsViewportRef, lineups.length);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setApplied(query);
+      reset();
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [query, reset]);
     
   const selectedTrackNames = applied.slots.map((slot) =>
     slot.trackId
       ? trackById.get(slot.trackId)?.name ?? "UNKNOWN TRACK"
       : "SELECT TRACK",
   );
+
+  const { fog, setStart, setEnd } = useScrollFog(resultsViewportRef);
 
   useEffect(() => {
     if (!showAvailability) return;
@@ -976,6 +954,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
 
   function toggleOrder() {
     startSort(() => setWorstFirst((current) => !current));
+    reset();
     resultsViewportRef.current?.scrollTo({ top: 0 });
   }
 
@@ -1426,6 +1405,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
           )}
         </div>
         <div className={styles.resultsFrame} data-top={fog.top} data-bottom={fog.bottom}>
+          <div ref={setStart} style={{ height: 1 }} />
           <div
             ref={resultsViewportRef}
             className={styles.resultsViewport}
@@ -1439,7 +1419,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
             )}
             {availabilityLoaded && canShowResults && lineups.length > 0 && (
               <div className={styles.resultsList}>
-                {displayLineups.map((lineup, index) => (
+                {displayLineups.slice(0, count).map((lineup, index) => (
                   <div ref={index === 0 ? firstResultRef : undefined} key={lineup.identity}>
                     <ResultRow
                       lineup={lineup}
@@ -1451,6 +1431,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
                     />
                   </div>
                 ))}
+                <div ref={setSentinel} style={{ height: 1 }} />
               </div>
             )}
             {availabilityLoaded && canShowResults && lineups.length === 0 && notification && (
@@ -1463,6 +1444,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
               <div className={styles.resultsPlaceholder}>NO LINEUPS AVAILABLE.</div>
             )}
           </div>
+          <div ref={setEnd} style={{ height: 1 }} />
         </div>
       </section>
 
