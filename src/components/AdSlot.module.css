@@ -1,0 +1,3 @@
+/* reserved height stops the page jumping when the ad loads */
+.ad { min-height: 120px; margin: 40px 0; text-align: center; }
+.ad small { display: block; margin-bottom: 6px; color: #8fa7e7; font-size: 9px; letter-spacing: .16em; }

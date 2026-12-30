@@ -272,6 +272,8 @@
   border: 1px solid rgba(117, 154, 255, .3);
   border-radius: 5px;
   background: rgba(17, 27, 92, .48);
+  content-visibility: auto; 
+  contain-intrinsic-size: auto 300px;
 }
 .availabilityGarageCardDisabled { opacity: .62; }
 

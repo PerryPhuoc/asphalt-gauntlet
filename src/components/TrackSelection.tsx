@@ -50,8 +50,12 @@ import {
   type ResolveTiePackageSelectionsInput,
 } from "@/lib/tie-package-selection";
 import styles from "@/app/page.module.css";
+import { CarCard } from "./CarCard";
 import availabilityStyles from "./Availability.module.css";
 import { EvoParts } from "./EvoParts"
+import { useInfiniteList } from "./useInfiniteList";
+import { SiteHeader } from "./SiteHeader";
+import { AdSlot } from "./AdSlot";
 
 type Props = {
   maps: MapSummary[];
@@ -69,26 +73,6 @@ type SelectedMemberState = Record<string, string>;
 
 const SLOT_COUNT = 5;
 const EMPTY_OPTIMIZER_LINEUPS: OptimizerLineup[] = [];
-const EVO_SLOT_ORDER: EvoPartCategory[] = [
-  "ENGINE",
-  "DRIVETRAIN",
-  "NITRO_SYSTEM",
-  "NITRO_GAIN_KIT",
-  "SPECIAL_PACK",
-];
-const CLASS_LABELS: Record<CarClass, string> = {
-  D: "D",
-  C: "C",
-  B: "B",
-  A: "A",
-  S: "S",
-};
-const WEIGHT_LABELS: Record<EvoWeight, string> = {
-  LIGHT: "LIGHT",
-  NEUTRAL: "NEUTRAL",
-  HEAVY: "HEAVY",
-  OVERLOAD: "OVERLOAD",
-};
 
 function getProgressionLabel(candidate: PublicOptimizerCandidate): string {
   const configuration = candidate.configuration;
@@ -223,16 +207,6 @@ function getTiePackageResolutionInput(
       return selectedMembers[key] === "" ? [assignment.tiePackage.id] : [];
     }),
   };
-}
-
-function getConfigurationStatus(candidate: PublicOptimizerCandidate): string {
-  const configuration = candidate.configuration;
-  if (configuration.nonFixedProgression === "EVO") return "EVO";
-  if (configuration.fixedProgression === "STOCK") return "STOCK";
-  if (configuration.fixedProgression === "STAR") {
-    return `${configuration.starLevel ?? 1}★ FULL`;
-  }
-  return "MAX";
 }
 
 function TimeInput({
@@ -419,92 +393,6 @@ function TrackPicker({
     </div>
   );
 }
-
-function CarCard({
-  candidate,
-  isDefault,
-  onDisable,
-  compact = false,
-  className,
-}: {
-  candidate: PublicOptimizerCandidate;
-  isDefault: boolean;
-  onDisable?: (carId: string) => void;
-  compact?: boolean;
-  className?: string;
-}) {
-  const { configuration } = candidate;
-  const { car } = configuration;
-  const isGold = configuration.fixedProgression === "GOLD";
-  const currentStars = configuration.fixedProgression === "STOCK"
-    ? 0
-    : configuration.fixedProgression === "STAR"
-      ? configuration.starLevel ?? 1
-      : car.maxStarLevel;
-  const assignments = new Map(configuration.evoAssignments.map((item) => [item.slot, item]));
-  const isEvo = configuration.nonFixedProgression === "EVO";
-  const isOverclock = configuration.nonFixedProgression === "OC";
-  const status = getConfigurationStatus(candidate);
-  const statusDetail = isEvo && configuration.evoWeight ? WEIGHT_LABELS[configuration.evoWeight] : null;
-  const weightClass = configuration.evoWeight
-  ? {
-      LIGHT: styles.weightLight,
-      NEUTRAL: styles.weightNeutral,
-      HEAVY: styles.weightHeavy,
-      OVERLOAD: styles.weightOverload,
-    }[configuration.evoWeight]
-  : "";
-
-  return (
-    <article className={` ${styles.carCard} ${compact ? styles.compactCard : ""} ${isGold ? styles.goldCard : ""} ${isEvo ? styles.evoCard : ""} ${className ?? ""} `}>
-      <div className={styles.carTopRow}>
-        <span className={styles.carClass}>{CLASS_LABELS[car.class]}</span>
-        <div className={styles.starCells}>
-          {Array.from({ length: Math.min(car.maxStarLevel, 6) }, (_, index) => (
-            <span
-              key={index}
-              className={`${styles.starCell} ${!isGold && index < currentStars ? styles.starFilled : ""} ${isGold ? styles.starGoldLocked : ""}`}
-            >{(isGold || index < currentStars) ? "★" : ""}</span>
-          ))}
-        </div>
-        <span className={styles.carTopSpacer} />
-      </div>
-      <div className={styles.carArtworkRow}>
-        <div className={styles.carArtwork}>
-          {car.imageUrl ? (
-            <img src={car.imageUrl} alt={`${car.brand} ${car.name}`} />
-          ) : <span>{`${car.brand} ${car.name}`.slice(0, 2).toUpperCase()}</span>}
-        </div>
-        {isEvo ? <EvoParts candidate={candidate} /> : (
-          <div className={styles.evoColumn}>
-            {isOverclock && <div className={styles.overclockCell}><span>◈ OVERCLOCK</span></div>}
-          </div>
-        )}
-      </div>
-      <div className={styles.carNameRow}>
-        <div className={styles.carIdentity}>
-          <small>{car.brand}</small>
-          <strong>{car.name}</strong>
-        </div>
-        <div className={styles.carStatus}>
-          <strong>{status}</strong>
-          {statusDetail && (
-            <small className={`${styles.evoWeight} ${weightClass}`}>{statusDetail}</small>)}
-        </div>
-      </div>
-      {!compact && (
-        <>
-          <div className={`${styles.carTimeRow} ${styles.bestTimeRow}`}><span>BEST TIME</span><strong>{formatTimeMs(candidate.bestTimeMs)}</strong></div>
-          <div className={`${styles.carTimeRow} ${styles.averageTimeRow}`}><span>AVERAGE TIME</span><strong>{candidate.averageTimeMs != null ? formatTimeMs(candidate.averageTimeMs) : "—"}</strong></div>
-          {candidate.youtubeUrl && <a className={styles.youtubeButton} href={candidate.youtubeUrl} target="_blank" rel="noreferrer">▶</a>}
-          {isDefault && <span className={styles.defaultBadge}>DEFAULT</span>}
-        </>
-      )}
-      {onDisable && <button className={styles.disableCarButton} type="button" onClick={() => onDisable(configuration.id)}>DISABLE</button>}
-    </article>
-  );
-}
-
 
 function ResultRow({
   lineup,
@@ -960,6 +848,8 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
       observer.disconnect();
     };
   });
+
+  const { count, setSentinel, reset } = useInfiniteList(resultsViewportRef, lineups.length);
     
   const selectedTrackNames = applied.slots.map((slot) =>
     slot.trackId
@@ -1146,42 +1036,7 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
 
   return (
     <div className={styles.shell}>
-      <header className={styles.header}>
-        <div className={styles.brandMark}>
-          <img src="/images/gauntlet-badge.png" alt="ALU Gauntlet" />
-        </div>
-        <div className={styles.brandCopy}>
-          <p className={styles.eyebrow}>AGLO - ALU Gauntlet Lineup Optimizer</p>
-          <h1>GAUNTLET</h1>
-          <p>Find the strongest recorded combinations for your target times.</p>
-        </div>
-        <div className={availabilityStyles.headerActions}>
-          <button
-            className={availabilityStyles.availabilityToggle}
-            type="button"
-            aria-expanded={showAvailability}
-            onClick={() => setShowAvailability((value) => !value)}
-          >{showAvailability ? (
-            "CLOSE GARAGE"
-          ) : (
-            <>
-              <svg
-                xmlns="http://w3.org"
-                viewBox="0 0 24 24"
-                width="16"
-                height="16"
-                fill="currentColor"
-                aria-hidden="true"
-                color="yellow"
-              >
-                <path d="M16.5 6.5h-9c-.8 0-1.5.5-1.8 1.2L4.2 11l-1.9 1.1A1.5 1.5 0 0 0 1.5 13.4V17a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-.8h13v.8a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3.6a1.5 1.5 0 0 0-.8-1.3L19.8 11l-1.5-3.3a2 2 0 0 0-1.8-1.2zM8 8h8l1.2 2.8H6.8L8 8zm-4.5 5.2 3.2 1v1H3.5v-2zm5.5 1h6v1.3H9v-1.3zm11.5 1h-3.2v-1l3.2-1v2z" />
-              </svg>
-              GARAGE
-            </>
-          )}
-          </button>
-        </div>
-      </header>
+      <SiteHeader garageOpen={showAvailability} onToggleGarage={() => setShowAvailability((v) => !v)} />
 
       {showAvailability && (
         <div className={availabilityStyles.garageBackdrop} role="presentation" onMouseDown={(event) => {
@@ -1551,6 +1406,8 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
           })}
         </div>
       </section>
+
+      <AdSlot slot="..." />
       
       <section className={styles.resultsSection} aria-labelledby="results-title">
         {isCalculating && <CarLoader />}
@@ -1608,6 +1465,8 @@ export default function TrackSelection({ maps, tracks, candidates }: Props) {
           </div>
         </div>
       </section>
+
+      <AdSlot slot="..." />
 
       {pickerSlot !== null && (
         <TrackPicker
