@@ -51,6 +51,7 @@ import {
 } from "@/lib/tie-package-selection";
 import styles from "@/app/page.module.css";
 import availabilityStyles from "./Availability.module.css";
+import { EvoParts } from "./EvoParts"
 
 type Props = {
   maps: MapSummary[];
@@ -474,20 +475,11 @@ function CarCard({
             <img src={car.imageUrl} alt={`${car.brand} ${car.name}`} />
           ) : <span>{`${car.brand} ${car.name}`.slice(0, 2).toUpperCase()}</span>}
         </div>
-        <div className={styles.evoColumn}>
-          {isEvo && EVO_SLOT_ORDER.map((category) => {
-            const assignment = assignments.get(category);
-            return (
-              <div className={styles.evoCell} key={category} title={assignment?.part.name ?? category.replaceAll("_", " ")}>
-                {assignment?.part.imageUrl ? (
-                  <img src={assignment.part.imageUrl} alt={assignment.part.name} />
-                ) : assignment ? <span>{assignment.part.name.slice(0, 2).toUpperCase()}</span> : null}
-                {assignment?.isKeyPart && <b className={styles.keyPartMarker}>KEY PART</b>}
-              </div>
-            );
-          })}
-          {isOverclock && <div className={styles.overclockCell}><span>◈ OVERCLOCK</span></div>}
-        </div>
+        {isEvo ? <EvoParts candidate={candidate} /> : (
+          <div className={styles.evoColumn}>
+            {isOverclock && <div className={styles.overclockCell}><span>◈ OVERCLOCK</span></div>}
+          </div>
+        )}
       </div>
       <div className={styles.carNameRow}>
         <div className={styles.carIdentity}>
